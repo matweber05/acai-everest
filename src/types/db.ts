@@ -27,6 +27,7 @@ export interface Store {
   low_stock_alerts: boolean;
   display_prefs: { page_size?: number };
   payout_rules: Record<string, unknown>;
+  channel_fees: Record<string, number>;
   created_at: string;
   updated_at: string;
 }

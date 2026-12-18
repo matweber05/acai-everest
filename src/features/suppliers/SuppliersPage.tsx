@@ -25,6 +25,7 @@ const schema = z.object({
   phone: z.string().max(30).optional().refine((v) => !v || digits(v).length >= 8, 'Telefone incompleto'),
   email: z.string().trim().optional().refine((v) => !v || z.string().email().safeParse(v).success, 'E-mail inválido'),
   document: z.string().optional().refine((v) => !v || [11, 14].includes(digits(v).length), 'CPF (11 dígitos) ou CNPJ (14 dígitos)'),
+  state_registration: z.string().max(30).optional(),
   address: z.string().max(300).optional(),
   notes: z.string().max(1000).optional(),
   active: z.boolean(),
@@ -47,14 +48,14 @@ function SupplierDialog({ open, onOpenChange, supplier }: { open: boolean; onOpe
   useEffect(() => {
     if (open) reset({
       name: supplier?.name ?? '', contact_name: supplier?.contact_name ?? '', phone: supplier?.phone ?? '', email: supplier?.email ?? '',
-      document: formatDoc(supplier?.document), address: supplier?.address ?? '', notes: supplier?.notes ?? '', active: supplier?.active ?? true,
+      document: formatDoc(supplier?.document), state_registration: supplier?.state_registration ?? '', address: supplier?.address ?? '', notes: supplier?.notes ?? '', active: supplier?.active ?? true,
     });
   }, [open, supplier, reset]);
 
   async function onSubmit(v: FormValues) {
     const payload = {
       name: v.name.trim(), contact_name: v.contact_name?.trim() || null, phone: v.phone?.trim() || null, email: v.email?.trim() || null,
-      document: digits(v.document) || null, address: v.address?.trim() || null, notes: v.notes?.trim() || null, active: v.active,
+      document: digits(v.document) || null, state_registration: v.state_registration?.trim() || null, address: v.address?.trim() || null, notes: v.notes?.trim() || null, active: v.active,
     };
     try { await save.mutateAsync(payload); toast.success(supplier ? 'Fornecedor atualizado' : 'Fornecedor cadastrado'); onOpenChange(false); }
     catch (e) { toast.error(errorMessage(e)); }
@@ -70,6 +71,7 @@ function SupplierDialog({ open, onOpenChange, supplier }: { open: boolean; onOpe
           <Field label="Telefone" error={errors.phone?.message}>{(a) => <Input {...a} inputMode="tel" placeholder="(11) 99999-9999" {...register('phone')} />}</Field>
           <Field label="E-mail" error={errors.email?.message}>{(a) => <Input {...a} type="email" inputMode="email" {...register('email')} />}</Field>
           <Field label="CPF/CNPJ" error={errors.document?.message}>{(a) => <Input {...a} inputMode="numeric" placeholder="Opcional" {...register('document')} />}</Field>
+          <Field label="Inscrição estadual" error={errors.state_registration?.message}>{(a) => <Input {...a} placeholder="Opcional (ou ISENTO)" {...register('state_registration')} />}</Field>
         </div>
         <Field label="Endereço">{(a) => <Input {...a} {...register('address')} placeholder="Opcional" />}</Field>
         <Field label="Observações">{(a) => <Textarea {...a} rows={2} {...register('notes')} placeholder="Dias de entrega, condições de pagamento…" />}</Field>
@@ -88,7 +90,7 @@ export default function SuppliersPage() {
   const [edit, setEdit] = useState<{ open: boolean; s: Supplier | null }>({ open: false, s: null });
   const rows = useMemo(() => data.filter((s) =>
     (status === 'all' || (status === 'active' ? s.active : !s.active))
-    && (!q || `${s.name} ${s.contact_name ?? ''} ${s.document ?? ''}`.toLowerCase().includes(q.toLowerCase()))), [data, q, status]);
+    && (!q || `${s.name} ${s.contact_name ?? ''} ${s.document ?? ''} ${s.state_registration ?? ''}`.toLowerCase().includes(q.toLowerCase()))), [data, q, status]);
   const { slice, page, pages, setPage, total } = usePagination(rows);
 
   return (
@@ -108,7 +110,7 @@ export default function SuppliersPage() {
         ) : (
           <>
             <Table>
-              <THead><tr><TH>Fornecedor</TH><TH className="hidden sm:table-cell">Contato</TH><TH className="hidden md:table-cell">CPF/CNPJ</TH><TH>Situação</TH><TH className="text-right">Ações</TH></tr></THead>
+              <THead><tr><TH>Fornecedor</TH><TH className="hidden sm:table-cell">Contato</TH><TH className="hidden md:table-cell">CPF/CNPJ</TH><TH className="hidden lg:table-cell">Insc. estadual</TH><TH>Situação</TH><TH className="text-right">Ações</TH></tr></THead>
               <TBody>
                 {slice.map((s) => (
                   <TR key={s.id}>
@@ -121,6 +123,7 @@ export default function SuppliersPage() {
                       </div>
                     </TD>
                     <TD className="hidden text-ink-muted md:table-cell">{formatDoc(s.document) || '—'}</TD>
+                    <TD className="hidden text-ink-muted lg:table-cell">{s.state_registration || '—'}</TD>
                     <TD><Badge tone={s.active ? 'success' : 'neutral'}>{s.active ? 'Ativo' : 'Inativo'}</Badge></TD>
                     <TD className="text-right">
                       <div className="inline-flex gap-1">
