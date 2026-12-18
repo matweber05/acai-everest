@@ -2017,3 +2017,13 @@ alter table public.stores
   add constraint payout_rules_is_object check (jsonb_typeof(payout_rules) = 'object');
 
 grant update (payout_rules) on public.stores to authenticated;
+
+
+-- ===================== supabase/migrations/20261013000007_payment_app_invoiced.sql =====================
+-- =====================================================================
+-- Açaí Everest — Migration 007: formas de pagamento "Apps" e "Faturado"
+-- 'app'      = cliente pagou pelo aplicativo (iFood, 99Food, Keeta…)
+-- 'invoiced' = venda faturada (paga depois, por boleto/transferência)
+-- =====================================================================
+alter type public.payment_method add value if not exists 'app';
+alter type public.payment_method add value if not exists 'invoiced';
