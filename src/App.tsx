@@ -28,6 +28,8 @@ const SaleDetailPage = lazy(() => import('@/features/sales/SaleDetailPage'));
 const PurchasesPage = lazy(() => import('@/features/purchases/PurchasesPage'));
 const PurchaseFormPage = lazy(() => import('@/features/purchases/PurchaseFormPage'));
 const PurchaseDetailPage = lazy(() => import('@/features/purchases/PurchaseDetailPage'));
+const CustomersPage = lazy(() => import('@/features/customers/CustomersPage'));
+const CustomerDetailPage = lazy(() => import('@/features/customers/CustomerDetailPage'));
 const SuppliersPage = lazy(() => import('@/features/suppliers/SuppliersPage'));
 const ReportsPage = lazy(() => import('@/features/reports/ReportsPage'));
 const SettingsPage = lazy(() => import('@/features/settings/SettingsPage'));
@@ -89,6 +91,8 @@ export default function App() {
                 <Route path="compras/nova" element={<PurchaseFormPage />} />
                 <Route path="compras/:id/editar" element={<PurchaseFormPage />} />
                 <Route path="compras/:id" element={<PurchaseDetailPage />} />
+                <Route path="clientes" element={<CustomersPage />} />
+                <Route path="clientes/:id" element={<CustomerDetailPage />} />
                 <Route path="fornecedores" element={<SuppliersPage />} />
                 <Route path="relatorios" element={<ReportsPage />} />
                 <Route path="configuracoes" element={<SettingsPage />} />

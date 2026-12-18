@@ -83,3 +83,13 @@ export function nowLocalInput(tz = STORE_TZ) {
   const p = tzParts(new Date(), tz);
   return `${p.y}-${p.m}-${p.d}T${p.h}:${p.min}`;
 }
+
+export const digitsOnly = (s?: string | null) => (s ?? '').replace(/\D/g, '');
+
+/** CPF (11 dígitos) ou CNPJ (14) com máscara; outro tamanho volta como veio. */
+export function formatDocument(v?: string | null) {
+  const d = digitsOnly(v);
+  if (d.length === 11) return d.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4');
+  if (d.length === 14) return d.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/, '$1.$2.$3/$4-$5');
+  return v ?? '';
+}

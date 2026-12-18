@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { Download, Plus, ReceiptText } from 'lucide-react';
 import { useStore } from '@/contexts/AuthContext';
-import { useSales } from '@/lib/api';
+import { useCustomers, useSales } from '@/lib/api';
 import { supabase } from '@/lib/supabase';
 import { errorMessage } from '@/lib/errors';
 import { CHANNEL_LABEL, PAYMENT_LABEL, SALE_STATUS_LABEL, channelLabel, isAppChannel } from '@/lib/labels';
@@ -21,7 +21,9 @@ import type { Sale, SaleStatus } from '@/types/db';
 export default function SalesPage() {
   const { storeId, store } = useStore();
   const navigate = useNavigate();
-  const [f, setF] = useState<{ from?: string; to?: string; status?: SaleStatus | ''; channel?: string }>({});
+  const [params] = useSearchParams();
+  const { data: customers = [] } = useCustomers(storeId);
+  const [f, setF] = useState<{ from?: string; to?: string; status?: SaleStatus | ''; channel?: string; customerId?: string }>({ customerId: params.get('cliente') || undefined });
   const [page, setPage] = useState(1);
   const { data, isLoading, error, refetch } = useSales(storeId, f, page);
   const [exporting, setExporting] = useState(false);
@@ -29,16 +31,17 @@ export default function SalesPage() {
   async function exportCsv() {
     setExporting(true);
     try {
-      let q = supabase.from('sales').select('*, profiles:created_by(full_name)').eq('store_id', storeId);
+      let q = supabase.from('sales').select('*, profiles:created_by(full_name), customers(code, name)').eq('store_id', storeId);
       if (f.status) q = q.eq('status', f.status);
       if (f.channel) q = q.eq('channel', f.channel);
+      if (f.customerId) q = q.eq('customer_id', f.customerId);
       if (f.from) q = q.gte('sold_at', `${f.from}T00:00:00-03:00`);
       if (f.to) q = q.lt('sold_at', new Date(new Date(`${f.to}T00:00:00-03:00`).getTime() + 86_400_000).toISOString());
       const { data: rows, error } = await q.order('sold_at', { ascending: false }).limit(10000);
       if (error) throw error;
       downloadCSV('vendas', (rows ?? []) as Sale[], [
         { header: 'Número', value: (r) => r.number }, { header: 'Data/hora', value: (r) => formatDateTime(r.sold_at) },
-        { header: 'Canal', value: (r) => channelLabel(r.channel) }, { header: 'Repasse previsto', value: (r) => { const d = payoutDate(r.channel, r.sold_at, store.payout_rules); return d ? d.toISOString().slice(0, 10) : ''; } }, { header: 'Situação', value: (r) => SALE_STATUS_LABEL[r.status] }, { header: 'Subtotal', value: (r) => r.subtotal },
+        { header: 'Canal', value: (r) => channelLabel(r.channel) }, { header: 'Cód. cliente', value: (r) => r.customers?.code }, { header: 'Cliente', value: (r) => r.customers?.name }, { header: 'Repasse previsto', value: (r) => { const d = payoutDate(r.channel, r.sold_at, store.payout_rules); return d ? d.toISOString().slice(0, 10) : ''; } }, { header: 'Situação', value: (r) => SALE_STATUS_LABEL[r.status] }, { header: 'Subtotal', value: (r) => r.subtotal },
         { header: 'Desconto', value: (r) => r.discount }, { header: 'Total', value: (r) => r.total },
         { header: 'Custo (CMV)', value: (r) => r.cost_total }, { header: 'Pagamento', value: (r) => (r.payment_method ? PAYMENT_LABEL[r.payment_method] : '') },
         { header: 'Responsável', value: (r) => r.profiles?.full_name }, { header: 'Observações', value: (r) => r.notes },
@@ -64,19 +67,24 @@ export default function SalesPage() {
             <option value="">Todos os canais</option>
             {Object.entries(CHANNEL_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
           </Select>
+          <Select value={f.customerId ?? ''} onChange={(e) => { setF({ ...f, customerId: e.target.value || undefined }); setPage(1); }} className="sm:w-56" aria-label="Cliente">
+            <option value="">Todos os clientes</option>
+            {customers.map((c) => <option key={c.id} value={c.id}>{c.code} · {c.trade_name || c.name}</option>)}
+          </Select>
         </div>
         {error ? <ErrorState error={error} onRetry={() => refetch()} /> : isLoading ? <Spinner /> : !data?.rows.length ? (
           <EmptyState icon={<ReceiptText className="h-7 w-7" />} title="Nenhuma venda encontrada" description="Use “Lançar venda” para registrar." />
         ) : (
           <>
             <Table>
-              <THead><tr><TH>Nº</TH><TH>Data/hora</TH><TH className="hidden sm:table-cell">Canal</TH><TH className="hidden sm:table-cell">Pagamento</TH><TH className="hidden lg:table-cell">Repasse</TH><TH className="hidden md:table-cell">Responsável</TH><TH>Situação</TH><TH className="text-right">Total</TH></tr></THead>
+              <THead><tr><TH>Nº</TH><TH>Data/hora</TH><TH className="hidden sm:table-cell">Canal</TH><TH className="hidden md:table-cell">Cliente</TH><TH className="hidden sm:table-cell">Pagamento</TH><TH className="hidden lg:table-cell">Repasse</TH><TH className="hidden md:table-cell">Responsável</TH><TH>Situação</TH><TH className="text-right">Total</TH></tr></THead>
               <TBody>
                 {data.rows.map((s) => (
                   <TR key={s.id} className="cursor-pointer" onClick={() => navigate(`/vendas/${s.id}`)}>
                     <TD><Link to={`/vendas/${s.id}`} className="font-semibold hover:text-acai-700" onClick={(e) => e.stopPropagation()}>#{s.number}</Link></TD>
                     <TD className="whitespace-nowrap">{formatDateTime(s.sold_at)}</TD>
                     <TD className="hidden sm:table-cell"><Badge tone={isAppChannel(s.channel) ? 'info' : 'neutral'}>{channelLabel(s.channel)}</Badge></TD>
+                    <TD className="hidden md:table-cell">{s.customers ? <Link to={`/clientes/${s.customer_id}`} className="hover:text-acai-700" onClick={(e) => e.stopPropagation()}><span className="mr-1.5 font-mono text-[12px] font-bold text-acai-800">{s.customers.code}</span>{s.customers.name}</Link> : <span className="text-ink-muted">—</span>}</TD>
                     <TD className="hidden text-ink-muted sm:table-cell">{s.payment_method ? PAYMENT_LABEL[s.payment_method] : '—'}</TD>
                     <TD className="hidden whitespace-nowrap text-ink-muted lg:table-cell">{s.status === 'confirmed' && payoutDate(s.channel, s.sold_at, store.payout_rules) ? formatPayoutShort(payoutDate(s.channel, s.sold_at, store.payout_rules)!) : '—'}</TD>
                     <TD className="hidden text-ink-muted md:table-cell">{s.profiles?.full_name ?? '—'}</TD>

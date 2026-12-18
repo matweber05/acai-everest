@@ -3,7 +3,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from './supabase';
 import type {
-  AuditLog, Category, Dashboard, Direction, InventoryCount, InventoryCountItem, Lot, Movement, MovementReason,
+  AuditLog, Category, CustomerSummary, Receivable, Dashboard, Direction, InventoryCount, InventoryCountItem, Lot, Movement, MovementReason,
   Purchase, PurchaseItem, PurchaseStatus, Recipe, RecipeItem, Sale, SaleItem, SaleStatus, StockPosition, Supplier, Unit,
 } from '@/types/db';
 
@@ -32,6 +32,28 @@ export const useSuppliers = (storeId: string) =>
   useQuery({
     queryKey: ['suppliers', storeId],
     queryFn: () => unwrap<Supplier[]>(supabase.from('suppliers').select('*').eq('store_id', storeId).order('name')),
+  });
+
+export const useCustomers = (storeId: string) =>
+  useQuery({
+    queryKey: ['customers', storeId],
+    queryFn: () => unwrap<CustomerSummary[]>(supabase.from('v_customer_summary').select('*').eq('store_id', storeId).order('name')),
+  });
+
+/** Pedidos de clientes com vencimento e ainda não recebidos (base dos alertas). */
+export const useReceivables = (storeId: string) =>
+  useQuery({
+    queryKey: ['receivables', storeId],
+    enabled: !!storeId,
+    refetchInterval: 5 * 60_000,
+    queryFn: () => unwrap<Receivable[]>(supabase.from('v_receivables').select('*').eq('store_id', storeId).order('due_date').limit(500)),
+  });
+
+export const useCustomer = (id?: string) =>
+  useQuery({
+    queryKey: ['customer', id],
+    enabled: !!id,
+    queryFn: () => unwrap<CustomerSummary>(supabase.from('v_customer_summary').select('*').eq('id', id!).single()),
   });
 
 /** Lista completa de itens com saldo (uma loja tem dezenas/centenas de itens). */
@@ -118,13 +140,14 @@ export async function fetchAllMovements(storeId: string, f: MovementFilters) {
 }
 
 // ---------- vendas ----------
-export const useSales = (storeId: string, f: { from?: string; to?: string; status?: SaleStatus | ''; channel?: string }, page: number) =>
+export const useSales = (storeId: string, f: { from?: string; to?: string; status?: SaleStatus | ''; channel?: string; customerId?: string }, page: number) =>
   useQuery({
     queryKey: ['sales', storeId, f, page],
     placeholderData: keepPreviousData,
     queryFn: async () => {
-      let q = supabase.from('sales').select('*, profiles:created_by(full_name)', { count: 'exact' }).eq('store_id', storeId);
+      let q = supabase.from('sales').select('*, profiles:created_by(full_name), customers(code, name)', { count: 'exact' }).eq('store_id', storeId);
       if (f.status) q = q.eq('status', f.status);
+      if (f.customerId) q = q.eq('customer_id', f.customerId);
       if (f.channel) q = q.eq('channel', f.channel);
       if (f.from) q = q.gte('sold_at', `${f.from}T00:00:00-03:00`);
       if (f.to) q = q.lt('sold_at', new Date(new Date(`${f.to}T00:00:00-03:00`).getTime() + 86_400_000).toISOString());
@@ -139,7 +162,7 @@ export const useSale = (id?: string) =>
     queryKey: ['sale', id],
     enabled: !!id,
     queryFn: async () => {
-      const sale = await unwrap<Sale>(supabase.from('sales').select('*, profiles:created_by(full_name)').eq('id', id!).single());
+      const sale = await unwrap<Sale>(supabase.from('sales').select('*, profiles:created_by(full_name), customers(code, name)').eq('id', id!).single());
       const items = await unwrap<SaleItem[]>(supabase.from('sale_items').select('*, products(name, units(code))').eq('sale_id', id!).order('sort_order'));
       return { sale, items };
     },

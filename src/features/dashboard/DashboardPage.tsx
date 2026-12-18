@@ -15,6 +15,7 @@ import { periodFromPreset, PERIOD_LABEL, type PeriodPreset } from '@/lib/period'
 import { grossMargin } from '@/lib/money';
 import { REASON_LABEL } from '@/lib/labels';
 import { cn } from '@/lib/utils';
+import { ReceivablesAlert } from '@/components/ReceivablesAlert';
 import { Card, CardBody, CardHeader } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -98,6 +99,8 @@ export default function DashboardPage() {
           </div>
         }
       />
+
+      <ReceivablesAlert />
 
       {/* Atalhos */}
       <div className="mb-5 grid grid-cols-2 gap-2 sm:grid-cols-4 [&>button]:h-auto [&>button]:min-h-12 [&>button]:whitespace-normal [&>button]:py-2 [&>button]:text-[13.5px] sm:[&>button]:text-[15px]">

@@ -72,6 +72,14 @@ Cada formulário gera um `request_id` (UUID) ao abrir. As funções guardam o re
 - **Compra recebida** (`cancel_purchase`, admin): estorna as entradas, se os itens ainda estiverem em estoque.
 - **Inventário**: cada diferença vira um ajuste (`inventory_adjustment`) com quantidade teórica, contada, diferença, motivo, responsável e data.
 
+## Clientes (revenda)
+
+`customers` guarda PF/PJ (nome ou razão social, CPF/CNPJ, endereço, e-mail, telefone fixo e celular, site na PJ). O **código de 4 dígitos (1000–9999)** é sorteado pelo banco ao inserir (gatilho com *advisory lock*, único por loja) e não pode ser alterado pelo app. O pedido de um cliente é uma **venda** com `sales.customer_id`: baixa estoque, grava CMV e é cancelado por estorno como qualquer venda; o canal `revenda` exige cliente. `v_customer_summary` traz pedidos, total comprado, ticket médio e último pedido (só vendas confirmadas). Qualquer membro cadastra/edita clientes; só admin exclui, e cliente com pedidos só pode ser inativado.
+
+### Dia de pagamento e alertas
+
+`customers.payment_day` (1–31) sugere o **vencimento** (`sales.due_date`) de cada pedido do cliente, que pode ser ajustado ao lançar. Pedido confirmado com vencimento e sem `paid_at` aparece em `v_receivables` e é alertado: **atrasado**, **vence hoje** ou **nos próximos 7 dias** (card no Dashboard; contador de atrasados/hoje no menu Clientes). `mark_sale_paid` registra (ou desfaz) o recebimento; cancelar a venda tira o pedido dos recebíveis.
+
 ## Definições financeiras
 
 - **Receita bruta** = total das vendas confirmadas (já com descontos).

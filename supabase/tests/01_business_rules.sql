@@ -350,4 +350,54 @@ select tst.ok(public.rebuild_stock_balances(tst.get('store')::uuid) > 0, 'recons
 select tst.ok((select count(*) from public.check_stock_integrity(tst.get('store')::uuid)) = 0, 'integridade após reconstrução');
 reset role;
 
+-- ---------------- clientes (revenda) ----------------
+select tst.login('func@acai.test');
+set role authenticated;
+insert into public.customers(store_id, name, person_type, document) values (tst.get('store')::uuid, 'Buffet Alegria', 'pj', '11222333000181');
+select tst.put('cli', (select id::text from public.customers where name = 'Buffet Alegria'));
+select tst.ok((select code from public.customers where id = tst.get('cli')::uuid) ~ '^[1-9][0-9]{3}$', 'cliente recebe código aleatório de 4 dígitos');
+select tst.put('cli_code', (select code from public.customers where id = tst.get('cli')::uuid));
+update public.customers set name = 'Buffet Alegria Ltda' where id = tst.get('cli')::uuid;
+select tst.ok((select code from public.customers where id = tst.get('cli')::uuid) = tst.get('cli_code'), 'código não muda ao editar');
+update public.customers set payment_method = 'invoiced', payment_terms = 'boleto 30 dias' where id = tst.get('cli')::uuid;
+select tst.ok((select payment_method = 'invoiced' and payment_terms = 'boleto 30 dias' from public.customers where id = tst.get('cli')::uuid), 'forma e condições de pagamento do cliente são salvas');
+select tst.throws($$update public.customers set code = '0001' where id = (select tst.get('cli'))::uuid$$, 'permission denied', 'cliente do app não altera o código');
+select tst.throws($$insert into public.customers(store_id, name, person_type, document) values ((select tst.get('store'))::uuid, 'Outro', 'pj', '11222333000181')$$, 'duplicate key|unique', 'CPF/CNPJ duplicado é bloqueado');
+select tst.throws($$insert into public.customers(store_id, name, person_type, document) values ((select tst.get('store'))::uuid, 'PF errado', 'pf', '123')$$, 'customers_document_valid', 'CPF com tamanho inválido é bloqueado');
+select tst.throws($$select public.create_sale((select tst.get('store'))::uuid, jsonb_build_object('channel', 'revenda', 'items', jsonb_build_array(jsonb_build_object('product_id', tst.get('agua'), 'quantity', 1, 'unit_price', 4))))$$, 'Selecione o cliente', 'revenda exige cliente');
+select tst.put('sale_cli', public.create_sale(tst.get('store')::uuid, jsonb_build_object('channel', 'revenda', 'customer_id', tst.get('cli'),
+  'items', jsonb_build_array(jsonb_build_object('product_id', tst.get('agua'), 'quantity', 3, 'unit_price', 4))))->>'sale_id');
+select tst.ok((select orders_count = 1 and total_spent = 12 and avg_ticket = 12 from public.v_customer_summary where id = tst.get('cli')::uuid), 'resumo do cliente soma o pedido');
+delete from public.customers where id = tst.get('cli')::uuid;
+select tst.ok(exists(select 1 from public.customers where id = tst.get('cli')::uuid), 'operador não exclui cliente (RLS)');
+reset role;
+-- usuária de outra loja não enxerga nem usa o cliente
+select tst.login('outra@loja.test');
+set role authenticated;
+select tst.ok((select count(*) from public.customers) = 0, 'outra loja não enxerga clientes');
+reset role;
+select tst.login('mae@acai.test');
+set role authenticated;
+select tst.throws($$delete from public.customers where id = (select tst.get('cli'))::uuid$$, 'possui pedidos', 'cliente com pedidos não pode ser excluído');
+select public.cancel_sale(tst.get('store')::uuid, tst.get('sale_cli')::uuid, 'teste de cancelamento');
+select tst.ok((select orders_count = 0 and total_spent = 0 from public.v_customer_summary where id = tst.get('cli')::uuid), 'pedido cancelado sai do resumo do cliente');
+update public.customers set payment_day = 10 where id = tst.get('cli')::uuid;
+select tst.ok((select payment_day = 10 and payment_method = 'invoiced' from public.v_customer_summary where id = tst.get('cli')::uuid), 'resumo traz dia e forma de pagamento');
+select tst.throws($$select public.create_sale((select tst.get('store'))::uuid, jsonb_build_object('due_date', (current_date + 5)::text, 'items', jsonb_build_array(jsonb_build_object('product_id', tst.get('agua'), 'quantity', 1, 'unit_price', 4))))$$, 'só pode ser informado', 'vencimento exige cliente');
+select tst.throws($$select public.create_sale((select tst.get('store'))::uuid, jsonb_build_object('customer_id', tst.get('cli'), 'due_date', (current_date - 3)::text, 'items', jsonb_build_array(jsonb_build_object('product_id', tst.get('agua'), 'quantity', 1, 'unit_price', 4))))$$, 'anterior', 'vencimento não pode ser anterior à venda');
+select tst.put('sale_due', public.create_sale(tst.get('store')::uuid, jsonb_build_object('customer_id', tst.get('cli'), 'due_date', (current_date + 5)::text,
+  'items', jsonb_build_array(jsonb_build_object('product_id', tst.get('agua'), 'quantity', 2, 'unit_price', 4))))->>'sale_id');
+select tst.ok((select count(*) = 1 from public.v_receivables where customer_id = tst.get('cli')::uuid), 'pedido com vencimento entra em recebíveis');
+select tst.ok((select open_amount = 8 and overdue_amount = 0 and next_due_date = current_date + 5 from public.v_customer_summary where id = tst.get('cli')::uuid), 'resumo mostra valor em aberto e próximo vencimento');
+select public.mark_sale_paid(tst.get('store')::uuid, tst.get('sale_due')::uuid, true);
+select tst.ok((select count(*) = 0 from public.v_receivables where customer_id = tst.get('cli')::uuid), 'pedido recebido sai de recebíveis');
+select public.mark_sale_paid(tst.get('store')::uuid, tst.get('sale_due')::uuid, false);
+select tst.ok((select count(*) = 1 from public.v_receivables where customer_id = tst.get('cli')::uuid), 'recebimento pode ser desfeito');
+select public.cancel_sale(tst.get('store')::uuid, tst.get('sale_due')::uuid, 'teste vencimento');
+select tst.ok((select count(*) = 0 from public.v_receivables where customer_id = tst.get('cli')::uuid), 'pedido cancelado sai de recebíveis');
+select tst.throws($$select public.mark_sale_paid((select tst.get('store'))::uuid, (select tst.get('sale_due'))::uuid)$$, 'cancelada', 'venda cancelada não é marcada como recebida');
+update public.customers set active = false where id = tst.get('cli')::uuid;
+select tst.throws($$select public.create_sale((select tst.get('store'))::uuid, jsonb_build_object('customer_id', tst.get('cli'), 'items', jsonb_build_array(jsonb_build_object('product_id', tst.get('agua'), 'quantity', 1, 'unit_price', 4))))$$, 'inativo', 'cliente inativo não recebe pedido');
+reset role;
+
 select tst.ok(true, 'TODOS OS TESTES DE REGRAS DE NEGÓCIO PASSARAM');

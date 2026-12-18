@@ -183,6 +183,54 @@ export interface PurchaseItem {
   products?: { name: string; sku: string; track_expiry: boolean; units: { code: string } };
 }
 
+export type PersonType = 'pf' | 'pj';
+
+export interface Customer {
+  id: string;
+  store_id: string;
+  code: string;
+  person_type: PersonType;
+  name: string;
+  trade_name: string | null;
+  document: string | null;
+  contact_name: string | null;
+  phone_landline: string | null;
+  phone_mobile: string | null;
+  website: string | null;
+  email: string | null;
+  address: string | null;
+  payment_method: PaymentMethod | null;
+  payment_terms: string | null;
+  payment_day: number | null;
+  notes: string | null;
+  active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CustomerSummary extends Customer {
+  orders_count: number;
+  total_spent: number;
+  avg_ticket: number;
+  last_order_at: string | null;
+  open_amount: number;
+  overdue_amount: number;
+  next_due_date: string | null;
+}
+
+export interface Receivable {
+  sale_id: string;
+  store_id: string;
+  number: number;
+  sold_at: string;
+  total: number;
+  due_date: string;
+  customer_id: string;
+  customer_code: string;
+  customer_name: string;
+  customer_trade_name: string | null;
+}
+
 export interface Sale {
   id: string;
   store_id: string;
@@ -197,11 +245,15 @@ export interface Sale {
   payment_method: PaymentMethod | null;
   channel: string;
   external_ref: string | null;
+  customer_id: string | null;
+  due_date: string | null;
+  paid_at: string | null;
   notes: string | null;
   created_by: string | null;
   cancelled_at: string | null;
   cancel_reason: string | null;
   profiles?: { full_name: string | null } | null;
+  customers?: { code: string; name: string } | null;
 }
 
 export interface SaleItem {

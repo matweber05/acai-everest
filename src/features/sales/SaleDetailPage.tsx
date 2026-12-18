@@ -1,13 +1,14 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
-import { ArrowLeft, Ban } from 'lucide-react';
+import { ArrowLeft, Ban, CheckCircle2, Undo2 } from 'lucide-react';
 import { useStore } from '@/contexts/AuthContext';
 import { useRpc, useSale } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 import { formatPayout, payoutDate } from '@/lib/payout';
 import { PAYMENT_LABEL, SALE_STATUS_LABEL, channelLabel } from '@/lib/labels';
-import { formatBRL, formatDateTime, formatQty } from '@/lib/format';
+import { formatBRL, formatDate, formatDateTime, formatQty } from '@/lib/format';
+import { DueBadge } from '@/components/DueBadge';
 import { grossMargin } from '@/lib/money';
 import { newRequestId } from '@/lib/utils';
 import { Card, CardBody, CardHeader } from '@/components/ui/card';
@@ -22,12 +23,20 @@ export default function SaleDetailPage() {
   const { storeId, store, isAdmin } = useStore();
   const { data, isLoading, error, refetch } = useSale(id);
   const cancel = useRpc<Record<string, unknown>>('cancel_sale');
+  const markPaid = useRpc<Record<string, unknown>>('mark_sale_paid');
   const [open, setOpen] = useState(false);
 
   if (isLoading) return <Spinner />;
   if (error || !data) return <Card><ErrorState error={error} onRetry={() => refetch()} /></Card>;
   const { sale, items } = data;
   const margin = grossMargin(sale.total, sale.cost_total, sale.cost_complete);
+
+  async function togglePaid(paid: boolean) {
+    try {
+      await markPaid.mutateAsync({ p_store: storeId, p_sale: sale.id, p_paid: paid });
+      toast.success(paid ? 'Pagamento registrado como recebido' : 'Recebimento desfeito');
+    } catch (e) { toast.error(errorMessage(e)); }
+  }
 
   async function onCancel(reason: string) {
     try {
@@ -48,7 +57,12 @@ export default function SaleDetailPage() {
             <Badge tone={sale.status === 'confirmed' ? 'success' : 'neutral'}>{SALE_STATUS_LABEL[sale.status]}</Badge>
           </div>
         </div>
-        {isAdmin && sale.status === 'confirmed' && <Button variant="secondary" onClick={() => setOpen(true)}><Ban className="h-4 w-4" />Cancelar venda</Button>}
+        <div className="flex gap-2">
+          {sale.status === 'confirmed' && sale.due_date && (sale.paid_at
+            ? <Button variant="secondary" loading={markPaid.isPending} onClick={() => togglePaid(false)}><Undo2 className="h-4 w-4" />Desfazer recebimento</Button>
+            : <Button variant="success" loading={markPaid.isPending} onClick={() => togglePaid(true)}><CheckCircle2 className="h-4 w-4" />Marcar como recebido</Button>)}
+          {isAdmin && sale.status === 'confirmed' && <Button variant="secondary" onClick={() => setOpen(true)}><Ban className="h-4 w-4" />Cancelar venda</Button>}
+        </div>
       </div>
 
       {sale.status === 'cancelled' && (
@@ -82,9 +96,14 @@ export default function SaleDetailPage() {
               <div className="flex justify-between"><dt className="text-ink-muted">Subtotal</dt><dd className="tabular">{formatBRL(sale.subtotal)}</dd></div>
               <div className="flex justify-between"><dt className="text-ink-muted">Desconto</dt><dd className="tabular">{formatBRL(sale.discount)}</dd></div>
               <div className="flex justify-between border-t border-line pt-2 text-base font-bold"><dt>Total</dt><dd className="tabular">{formatBRL(sale.total)}</dd></div>
+              {sale.customers && <div className="flex justify-between gap-3"><dt className="text-ink-muted">Cliente</dt><dd className="text-right"><Link to={`/clientes/${sale.customer_id}`} className="font-medium hover:text-acai-700"><span className="mr-1.5 font-mono text-[12.5px] font-bold text-acai-800">{sale.customers.code}</span>{sale.customers.name}</Link></dd></div>}
               <div className="flex justify-between"><dt className="text-ink-muted">Canal</dt><dd>{channelLabel(sale.channel)}{sale.external_ref ? ` · ${sale.external_ref}` : ''}</dd></div>
               {payoutDate(sale.channel, sale.sold_at, store.payout_rules) && sale.status === 'confirmed' && (
                 <div className="flex justify-between gap-3"><dt className="text-ink-muted">Repasse previsto</dt><dd className="text-right font-semibold capitalize">{formatPayout(payoutDate(sale.channel, sale.sold_at, store.payout_rules)!)}</dd></div>
+              )}
+              {sale.due_date && sale.status === 'confirmed' && (
+                <div className="flex items-center justify-between gap-3"><dt className="text-ink-muted">Vencimento</dt>
+                  <dd className="flex items-center gap-2 font-semibold">{formatDate(sale.due_date + 'T12:00:00')}{sale.paid_at ? <Badge tone="success">Recebido em {formatDate(sale.paid_at)}</Badge> : <DueBadge due={sale.due_date} />}</dd></div>
               )}
               <div className="flex justify-between"><dt className="text-ink-muted">Pagamento</dt><dd>{sale.payment_method ? PAYMENT_LABEL[sale.payment_method] : '—'}</dd></div>
               <div className="flex justify-between"><dt className="text-ink-muted">Custo dos produtos</dt><dd className="tabular">{sale.cost_complete ? formatBRL(sale.cost_total) : 'incompleto'}</dd></div>

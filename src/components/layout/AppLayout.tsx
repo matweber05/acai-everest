@@ -3,10 +3,12 @@ import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import * as D from '@radix-ui/react-dialog';
 import {
   ArrowDownToLine, ArrowUpFromLine, BarChart3, Boxes, ChevronDown, LayoutDashboard, LogOut, Menu, Package, Plus,
-  ReceiptText, Settings, ShoppingCart, Truck, X, History,
+  ReceiptText, Settings, ShoppingCart, Truck, Users, X, History,
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useQuickActions } from '@/contexts/QuickActions';
+import { useReceivables } from '@/lib/api';
+import { dueStatus } from '@/lib/receivables';
 import { ROLE_LABEL } from '@/lib/labels';
 import { cn } from '@/lib/utils';
 
@@ -16,6 +18,7 @@ const NAV = [
   { to: '/produtos', label: 'Produtos e insumos', icon: Package },
   { to: '/movimentacoes', label: 'Movimentações', icon: History },
   { to: '/vendas', label: 'Vendas', icon: ReceiptText },
+  { to: '/clientes', label: 'Clientes', icon: Users },
   { to: '/compras', label: 'Compras', icon: ShoppingCart },
   { to: '/fornecedores', label: 'Fornecedores', icon: Truck },
   { to: '/relatorios', label: 'Relatórios', icon: BarChart3 },
@@ -36,6 +39,10 @@ function Brand({ compact }: { compact?: boolean }) {
 }
 
 function NavItems({ onNavigate }: { onNavigate?: () => void }) {
+  const { store } = useAuth();
+  const { data: receivables = [] } = useReceivables(store?.id ?? '');
+  // alerta no menu: pagamentos de clientes atrasados ou vencendo hoje
+  const dueCount = receivables.filter((r) => ['overdue', 'today'].includes(dueStatus(r.due_date))).length;
   return (
     <nav className="space-y-0.5" aria-label="Menu principal">
       {NAV.map((n) => (
@@ -51,6 +58,7 @@ function NavItems({ onNavigate }: { onNavigate?: () => void }) {
         >
           <n.icon className="h-[18px] w-[18px] shrink-0" aria-hidden />
           {n.label}
+          {n.to === '/clientes' && dueCount > 0 && <span className="ml-auto rounded-full bg-red-500 px-1.5 py-0.5 text-[11px] font-bold leading-none text-white" title="Pagamentos atrasados ou vencendo hoje">{dueCount}</span>}
         </NavLink>
       ))}
     </nav>

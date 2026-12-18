@@ -1,14 +1,15 @@
-import { useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { ArrowLeft, Minus, Plus, ShoppingBag, Trash2 } from 'lucide-react';
 import { useStore } from '@/contexts/AuthContext';
-import { useRpc, useStockPosition } from '@/lib/api';
+import { useCustomers, useRpc, useStockPosition } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 import { CHANNEL_LABEL, PAYMENT_LABEL, isAppChannel } from '@/lib/labels';
-import { formatBRL, formatQty, parseDecimal } from '@/lib/format';
+import { formatBRL, formatQty, parseDecimal, todayISO } from '@/lib/format';
 import { describeRule, formatPayout, payoutDate, ruleFor } from '@/lib/payout';
 import { documentTotals, lineTotal } from '@/lib/money';
+import { nextPaymentDate } from '@/lib/receivables';
 import { numToInput } from '@/lib/validation';
 import { newRequestId, cn } from '@/lib/utils';
 import { Card, CardBody, CardHeader } from '@/components/ui/card';
@@ -16,6 +17,7 @@ import { Button } from '@/components/ui/button';
 import { Field, Input, Select, Textarea } from '@/components/ui/form';
 import { EmptyState, PageHeader, SearchInput } from '@/components/ui/misc';
 import { matchesProduct } from '@/components/ProductPicker';
+import { CustomerPicker } from '@/components/CustomerPicker';
 import type { PaymentMethod, SaleChannel, StockPosition } from '@/types/db';
 
 interface CartLine { product: StockPosition; qty: string; price: string; discount: string }
@@ -23,14 +25,29 @@ interface CartLine { product: StockPosition; qty: string; price: string; discoun
 export default function NewSalePage() {
   const { storeId, store } = useStore();
   const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const presetCustomer = params.get('cliente') ?? '';
   const { data: products = [] } = useStockPosition(storeId);
+  const { data: customers = [] } = useCustomers(storeId);
+  const presetApplied = useRef(false);
+  useEffect(() => { // cliente vindo da URL (?cliente=): aplica pagamento e vencimento dele quando o cadastro carregar
+    if (presetApplied.current || !presetCustomer) return;
+    const c = customers.find((x) => x.id === presetCustomer);
+    if (!c) return;
+    presetApplied.current = true;
+    if (c.payment_method) setPayment(c.payment_method);
+    if (c.payment_day) setDueDate(nextPaymentDate(c.payment_day));
+  }, [customers, presetCustomer]);
   const create = useRpc<Record<string, unknown>, { sale_id: string; number: number; total: number }>('create_sale');
   const [requestId, setRequestId] = useState(newRequestId());
   const [q, setQ] = useState('');
   const [cart, setCart] = useState<CartLine[]>([]);
   const [discount, setDiscount] = useState('');
-  const [payment, setPayment] = useState<PaymentMethod | ''>('pix');
-  const [channel, setChannel] = useState<SaleChannel>('balcao');
+  const [payment, setPayment] = useState<PaymentMethod | ''>(presetCustomer ? 'invoiced' : 'pix');
+  const [channel, setChannel] = useState<SaleChannel>(presetCustomer ? 'revenda' : 'balcao');
+  const [customerId, setCustomerId] = useState(presetCustomer);
+  const [dueDate, setDueDate] = useState('');
+  const [dueTouched, setDueTouched] = useState(false);
   const [externalRef, setExternalRef] = useState('');
   const [notes, setNotes] = useState('');
 
@@ -59,14 +76,16 @@ export default function NewSalePage() {
   const disc = parseDecimal(discount || '0');
   const totals = documentTotals(lines.map((l) => ({ quantity: l.q || 0, unit: l.p || 0, discount: l.d || 0 })), Number.isNaN(disc) ? 0 : disc);
   const discError = Number.isNaN(disc) || disc < 0 ? 'Desconto inválido' : disc > totals.subtotal ? 'Maior que o subtotal' : null;
-  const canSubmit = cart.length > 0 && lineErrors.every((e) => !e) && !discError;
+  const needsCustomer = channel === 'revenda' && !customerId;
+  const dueError = dueDate && dueDate < todayISO() ? 'Não pode ser no passado' : null;
+  const canSubmit = cart.length > 0 && lineErrors.every((e) => !e) && !discError && !needsCustomer && !dueError;
 
   async function submit() {
     try {
       const r = await create.mutateAsync({
         p_store: storeId, p_request_id: requestId,
         p_data: {
-          payment_method: payment || null, channel, external_ref: isAppChannel(channel) ? externalRef.trim() || null : null, discount: disc || 0, notes: notes || null,
+          payment_method: payment || null, channel, customer_id: customerId || null, due_date: customerId && dueDate ? dueDate : null, external_ref: isAppChannel(channel) ? externalRef.trim() || null : null, discount: disc || 0, notes: notes || null,
           items: lines.map((l) => ({ product_id: l.product.id, quantity: l.q, unit_price: l.p, discount: l.d || 0 })),
         },
       });
@@ -162,6 +181,24 @@ export default function NewSalePage() {
                 </Field>
               )}
             </div>
+            <Field label={channel === 'revenda' ? 'Cliente' : 'Cliente (opcional)'} error={needsCustomer ? 'Selecione o cliente da revenda' : undefined}>
+              {() => <CustomerPicker value={customerId} invalid={needsCustomer} onChange={(id) => {
+                setCustomerId(id);
+                const pm = customers.find((c) => c.id === id)?.payment_method; // pré-preenche com a forma de pagamento do cliente
+                if (pm) setPayment(pm);
+                const day = customers.find((c) => c.id === id)?.payment_day;
+                if (!dueTouched) setDueDate(day ? nextPaymentDate(day) : ''); // vencimento sugerido pelo dia de pagamento do cliente
+                if (!id) setDueDate('');
+              }} />}
+            </Field>
+            {customerId && (
+              <Field label="Vencimento (dia do pagamento)" error={dueError ?? undefined} hint="Você será avisado quando estiver chegando. Deixe vazio se for pago na hora.">
+                {(a) => <Input {...a} type="date" value={dueDate} onChange={(e) => { setDueDate(e.target.value); setDueTouched(true); }} />}
+              </Field>
+            )}
+            {customers.find((c) => c.id === customerId)?.payment_terms && (
+              <p className="rounded-xl bg-acai-50 px-3 py-2 text-[12.5px] text-acai-900">Condições do cliente: {customers.find((c) => c.id === customerId)!.payment_terms}</p>
+            )}
             {ruleFor(channel, store.payout_rules) && (
               <p className="rounded-xl bg-acai-50 px-3 py-2 text-[12.5px] text-acai-900">
                 <span className="font-semibold capitalize">Repasse previsto: {formatPayout(payoutDate(channel, new Date(), store.payout_rules)!)}</span>
