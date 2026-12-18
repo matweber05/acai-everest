@@ -9,6 +9,7 @@ export type MovementReason =
   | 'inventory_adjustment' | 'reversal' | 'sale_cancel' | 'purchase_cancel';
 export type PurchaseStatus = 'draft' | 'received' | 'cancelled';
 export type SaleStatus = 'confirmed' | 'cancelled';
+export type SaleChannel = 'balcao' | 'ifood' | '99food' | 'keeta';
 export type PaymentMethod = 'cash' | 'pix' | 'debit' | 'credit' | 'other';
 export type InventoryStatus = 'open' | 'confirmed' | 'cancelled';
 export type StockStatus = 'ok' | 'low' | 'out' | 'over' | 'recipe';
@@ -25,6 +26,7 @@ export interface Store {
   expiry_alert_days: number[];
   low_stock_alerts: boolean;
   display_prefs: { page_size?: number };
+  payout_rules: Record<string, unknown>;
   created_at: string;
   updated_at: string;
 }
@@ -193,6 +195,8 @@ export interface Sale {
   cost_total: number;
   cost_complete: boolean;
   payment_method: PaymentMethod | null;
+  channel: string;
+  external_ref: string | null;
   notes: string | null;
   created_by: string | null;
   cancelled_at: string | null;

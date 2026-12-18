@@ -2002,3 +2002,18 @@ create policy store_assets_admin_update on storage.objects for update to authent
 create policy store_assets_admin_delete on storage.objects for delete to authenticated
   using (bucket_id = 'store-assets' and public.is_store_admin(((storage.foldername(name))[1])::uuid));
 
+
+-- ===================== supabase/migrations/20261013000006_payout_rules.sql =====================
+-- =====================================================================
+-- Açaí Everest — Migration 006: regras de repasse dos canais de aplicativo
+-- stores.payout_rules guarda, por canal (ifood, 99food, keeta…), quando a plataforma paga a loja:
+--   {"keeta": {"cycle":"weekly","weekday":3}}   -- semana seg–dom, paga na quarta seguinte
+--   {"ifood": {"cycle":"delay","days":30}}      -- N dias após a venda
+--   {"99food": {"cycle":"monthly","day":10}}    -- dia X do mês seguinte
+-- Canal sem regra salva usa o padrão do app (semanal, quarta-feira).
+-- =====================================================================
+alter table public.stores
+  add column payout_rules jsonb not null default '{}'::jsonb,
+  add constraint payout_rules_is_object check (jsonb_typeof(payout_rules) = 'object');
+
+grant update (payout_rules) on public.stores to authenticated;

@@ -48,3 +48,26 @@ describe('formatação brasileira', () => {
     expect(csv).toBe('Nome;Valor\r\n"Açaí ""top""";1,5');
   });
 });
+
+import { payoutDate } from './payout';
+describe('data de repasse dos apps', () => {
+  const iso = (c: string, s: string) => payoutDate(c, s)?.toISOString().slice(0, 10);
+  it('segunda a domingo → quarta seguinte', () => {
+    expect(iso('keeta', '2026-12-14T15:00:00-03:00')).toBe('2026-12-23'); // seg
+    expect(iso('keeta', '2026-12-18T12:00:00-03:00')).toBe('2026-12-23'); // sex
+    expect(iso('ifood', '2026-12-20T23:30:00-03:00')).toBe('2026-12-23'); // dom 23:30 local
+    expect(iso('99food', '2026-12-21T00:10:00-03:00')).toBe('2026-12-30'); // seg seguinte
+  });
+  it('fuso da loja: dom 22h local (já segunda em UTC) ainda é a mesma semana', () => {
+    expect(iso('keeta', '2026-12-20T22:00:00-03:00')).toBe('2026-12-23');
+  });
+  it('balcão não tem repasse', () => { expect(payoutDate('balcao', '2026-12-18T12:00:00-03:00')).toBeNull(); });
+});
+
+describe('repasse configurável', () => {
+  const iso = (c: string, s: string, r?: Record<string, unknown>) => payoutDate(c, s, r)?.toISOString().slice(0, 10);
+  it('semanal em outro dia', () => { expect(iso('ifood', '2026-12-18T12:00:00-03:00', { ifood: { cycle: 'weekly', weekday: 5 } })).toBe('2026-12-25'); });
+  it('prazo fixo após a venda', () => { expect(iso('ifood', '2026-12-18T12:00:00-03:00', { ifood: { cycle: 'delay', days: 30 } })).toBe('2027-01-17'); });
+  it('mensal: dia fixo do mês seguinte (virada de ano)', () => { expect(iso('99food', '2026-12-18T12:00:00-03:00', { '99food': { cycle: 'monthly', day: 10 } })).toBe('2027-01-10'); });
+  it('regra salva inválida cai no padrão semanal/quarta', () => { expect(iso('keeta', '2026-12-18T12:00:00-03:00', { keeta: { cycle: 'delay', days: -5 } })).toBe('2026-12-23'); });
+});

@@ -118,13 +118,14 @@ export async function fetchAllMovements(storeId: string, f: MovementFilters) {
 }
 
 // ---------- vendas ----------
-export const useSales = (storeId: string, f: { from?: string; to?: string; status?: SaleStatus | '' }, page: number) =>
+export const useSales = (storeId: string, f: { from?: string; to?: string; status?: SaleStatus | ''; channel?: string }, page: number) =>
   useQuery({
     queryKey: ['sales', storeId, f, page],
     placeholderData: keepPreviousData,
     queryFn: async () => {
       let q = supabase.from('sales').select('*, profiles:created_by(full_name)', { count: 'exact' }).eq('store_id', storeId);
       if (f.status) q = q.eq('status', f.status);
+      if (f.channel) q = q.eq('channel', f.channel);
       if (f.from) q = q.gte('sold_at', `${f.from}T00:00:00-03:00`);
       if (f.to) q = q.lt('sold_at', new Date(new Date(`${f.to}T00:00:00-03:00`).getTime() + 86_400_000).toISOString());
       const { data, error, count } = await q.order('sold_at', { ascending: false }).range((page - 1) * PAGE, page * PAGE - 1);

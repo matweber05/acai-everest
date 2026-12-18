@@ -5,7 +5,8 @@ import { ArrowLeft, Ban } from 'lucide-react';
 import { useStore } from '@/contexts/AuthContext';
 import { useRpc, useSale } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
-import { PAYMENT_LABEL, SALE_STATUS_LABEL } from '@/lib/labels';
+import { formatPayout, payoutDate } from '@/lib/payout';
+import { PAYMENT_LABEL, SALE_STATUS_LABEL, channelLabel } from '@/lib/labels';
 import { formatBRL, formatDateTime, formatQty } from '@/lib/format';
 import { grossMargin } from '@/lib/money';
 import { newRequestId } from '@/lib/utils';
@@ -18,7 +19,7 @@ import { Table, TBody, TD, TH, THead, TR } from '@/components/ui/table';
 
 export default function SaleDetailPage() {
   const { id } = useParams();
-  const { storeId, isAdmin } = useStore();
+  const { storeId, store, isAdmin } = useStore();
   const { data, isLoading, error, refetch } = useSale(id);
   const cancel = useRpc<Record<string, unknown>>('cancel_sale');
   const [open, setOpen] = useState(false);
@@ -81,6 +82,10 @@ export default function SaleDetailPage() {
               <div className="flex justify-between"><dt className="text-ink-muted">Subtotal</dt><dd className="tabular">{formatBRL(sale.subtotal)}</dd></div>
               <div className="flex justify-between"><dt className="text-ink-muted">Desconto</dt><dd className="tabular">{formatBRL(sale.discount)}</dd></div>
               <div className="flex justify-between border-t border-line pt-2 text-base font-bold"><dt>Total</dt><dd className="tabular">{formatBRL(sale.total)}</dd></div>
+              <div className="flex justify-between"><dt className="text-ink-muted">Canal</dt><dd>{channelLabel(sale.channel)}{sale.external_ref ? ` · ${sale.external_ref}` : ''}</dd></div>
+              {payoutDate(sale.channel, sale.sold_at, store.payout_rules) && sale.status === 'confirmed' && (
+                <div className="flex justify-between gap-3"><dt className="text-ink-muted">Repasse previsto</dt><dd className="text-right font-semibold capitalize">{formatPayout(payoutDate(sale.channel, sale.sold_at, store.payout_rules)!)}</dd></div>
+              )}
               <div className="flex justify-between"><dt className="text-ink-muted">Pagamento</dt><dd>{sale.payment_method ? PAYMENT_LABEL[sale.payment_method] : '—'}</dd></div>
               <div className="flex justify-between"><dt className="text-ink-muted">Custo dos produtos</dt><dd className="tabular">{sale.cost_complete ? formatBRL(sale.cost_total) : 'incompleto'}</dd></div>
               <div className="flex justify-between"><dt className="text-ink-muted">Margem bruta est.</dt><dd className="tabular">{margin ? `${formatBRL(margin.value)} (${margin.pct}%)` : '—'}</dd></div>

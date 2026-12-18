@@ -5,7 +5,8 @@ import { useAuth, useStore } from '@/contexts/AuthContext';
 import { supabase } from '@/lib/supabase';
 import { useAuditLogs, useCategories, useInvites, useMembers, useRpc, useUnits, useWrite } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
-import { ROLE_LABEL } from '@/lib/labels';
+import { CHANNEL_LABEL, ROLE_LABEL } from '@/lib/labels';
+import { DEFAULT_PAYOUT_RULE, WEEKDAY_NAME, describeRule, formatPayout, isValidRule, payoutDate, ruleFor, type PayoutRule } from '@/lib/payout';
 import { formatDateTime } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { Card, CardBody, CardHeader } from '@/components/ui/card';
@@ -17,7 +18,7 @@ import { PageHeader, Spinner } from '@/components/ui/misc';
 import { Table, TBody, TD, TH, THead, TR } from '@/components/ui/table';
 import type { MemberRole } from '@/types/db';
 
-type Tab = 'loja' | 'alertas' | 'cadastros' | 'usuarios' | 'perfil' | 'dados';
+type Tab = 'loja' | 'repasses' | 'alertas' | 'cadastros' | 'usuarios' | 'perfil' | 'dados';
 
 function StoreTab() {
   const { store, storeId, isAdmin } = useStore();
@@ -77,6 +78,84 @@ function StoreTab() {
           <Field label="Endereço" className="sm:col-span-2">{(a) => <Input {...a} disabled={!isAdmin} value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} />}</Field>
         </div>
         {isAdmin && <div className="flex justify-end"><Button onClick={onSave} loading={save.isPending}>Salvar</Button></div>}
+      </CardBody>
+    </Card>
+  );
+}
+
+const APP_CHANNELS = ['ifood', '99food', 'keeta'] as const;
+
+function PayoutTab() {
+  const { store, storeId, isAdmin } = useStore();
+  const { refresh } = useAuth();
+  const [rules, setRules] = useState<Record<string, PayoutRule>>(
+    () => Object.fromEntries(APP_CHANNELS.map((c) => [c, ruleFor(c, store.payout_rules) ?? DEFAULT_PAYOUT_RULE])),
+  );
+  const save = useWrite((v: Record<string, unknown>) => supabase.from('stores').update(v).eq('id', storeId).select('id').single());
+  const set = (c: string, r: PayoutRule) => setRules((x) => ({ ...x, [c]: r }));
+
+  async function onSave() {
+    if (!Object.values(rules).every(isValidRule)) return toast.error('Confira os números informados nas regras de repasse.');
+    try {
+      await save.mutateAsync({ payout_rules: { ...store.payout_rules, ...rules } });
+      await refresh();
+      toast.success('Regras de repasse salvas');
+    } catch (e) { toast.error(errorMessage(e)); }
+  }
+
+  return (
+    <Card>
+      <CardHeader title="Repasses dos aplicativos" description={isAdmin ? 'Define a data prevista de recebimento exibida nas vendas de cada app. Vale para vendas novas e antigas.' : 'Somente administradores podem alterar.'} />
+      <CardBody className="space-y-4">
+        {APP_CHANNELS.map((c) => {
+          const r = rules[c];
+          const example = isValidRule(r) ? payoutDate(c, new Date(), { [c]: r }) : null;
+          const num = (v: string) => (v === '' ? NaN : Number(v));
+          return (
+            <div key={c} className="rounded-xl border border-line p-4">
+              <h3 className="mb-3 font-semibold">{CHANNEL_LABEL[c]}</h3>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field label="Como a plataforma paga">
+                  {(a) => (
+                    <Select {...a} disabled={!isAdmin} value={r.cycle} onChange={(e) => {
+                      const v = e.target.value;
+                      set(c, v === 'weekly' ? { cycle: 'weekly', weekday: 3 } : v === 'delay' ? { cycle: 'delay', days: 30 } : { cycle: 'monthly', day: 10 });
+                    }}>
+                      <option value="weekly">Semanal (soma seg–dom)</option>
+                      <option value="monthly">Mensal (dia fixo do mês seguinte)</option>
+                      <option value="delay">Prazo fixo após a venda</option>
+                    </Select>
+                  )}
+                </Field>
+                {r.cycle === 'weekly' && (
+                  <Field label="Dia do pagamento (semana seguinte)">
+                    {(a) => (
+                      <Select {...a} disabled={!isAdmin} value={r.weekday} onChange={(e) => set(c, { cycle: 'weekly', weekday: Number(e.target.value) })}>
+                        {WEEKDAY_NAME.map((n, i) => <option key={n} value={i}>{n}</option>)}
+                      </Select>
+                    )}
+                  </Field>
+                )}
+                {r.cycle === 'monthly' && (
+                  <Field label="Dia do mês (1 a 28)">
+                    {(a) => <Input {...a} disabled={!isAdmin} inputMode="numeric" value={Number.isNaN(r.day) ? '' : r.day} onChange={(e) => set(c, { cycle: 'monthly', day: num(e.target.value) })} />}
+                  </Field>
+                )}
+                {r.cycle === 'delay' && (
+                  <Field label="Dias após a venda (0 a 120)">
+                    {(a) => <Input {...a} disabled={!isAdmin} inputMode="numeric" value={Number.isNaN(r.days) ? '' : r.days} onChange={(e) => set(c, { cycle: 'delay', days: num(e.target.value) })} />}
+                  </Field>
+                )}
+              </div>
+              <p className="mt-2 text-[12.5px] text-ink-muted">
+                {isValidRule(r) ? `${describeRule(r)[0].toUpperCase()}${describeRule(r).slice(1)}` : 'Número inválido.'}
+                {example && <> Uma venda feita hoje seria paga em <span className="font-semibold text-ink">{formatPayout(example)}</span>.</>}
+              </p>
+            </div>
+          );
+        })}
+        <p className="text-[12.5px] text-ink-muted">A data é uma previsão: feriados e atrasos da plataforma não são considerados. Confirme o plano contratado no painel de cada app.</p>
+        {isAdmin && <div className="flex justify-end"><Button onClick={onSave} loading={save.isPending}>Salvar regras</Button></div>}
       </CardBody>
     </Card>
   );
@@ -409,7 +488,7 @@ function DataTab() {
 export default function SettingsPage() {
   const { isAdmin } = useStore();
   const tabs: { id: Tab; label: string; admin?: boolean }[] = [
-    { id: 'loja', label: 'Loja' }, { id: 'alertas', label: 'Alertas e regras' }, { id: 'cadastros', label: 'Categorias e unidades' },
+    { id: 'loja', label: 'Loja' }, { id: 'repasses', label: 'Repasses dos apps' }, { id: 'alertas', label: 'Alertas e regras' }, { id: 'cadastros', label: 'Categorias e unidades' },
     { id: 'usuarios', label: 'Usuários' }, { id: 'perfil', label: 'Meu perfil' }, { id: 'dados', label: 'Dados e auditoria', admin: true },
   ];
   const [tab, setTab] = useState<Tab>(isAdmin ? 'loja' : 'perfil');
@@ -426,6 +505,7 @@ export default function SettingsPage() {
         ))}
       </div>
       {tab === 'loja' && <StoreTab />}
+      {tab === 'repasses' && <PayoutTab />}
       {tab === 'alertas' && <AlertsTab />}
       {tab === 'cadastros' && <CatalogTab />}
       {tab === 'usuarios' && <UsersTab />}

@@ -5,8 +5,9 @@ import { ArrowLeft, Minus, Plus, ShoppingBag, Trash2 } from 'lucide-react';
 import { useStore } from '@/contexts/AuthContext';
 import { useRpc, useStockPosition } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
-import { PAYMENT_LABEL } from '@/lib/labels';
+import { CHANNEL_LABEL, PAYMENT_LABEL, isAppChannel } from '@/lib/labels';
 import { formatBRL, formatQty, parseDecimal } from '@/lib/format';
+import { describeRule, formatPayout, payoutDate, ruleFor } from '@/lib/payout';
 import { documentTotals, lineTotal } from '@/lib/money';
 import { numToInput } from '@/lib/validation';
 import { newRequestId, cn } from '@/lib/utils';
@@ -15,12 +16,12 @@ import { Button } from '@/components/ui/button';
 import { Field, Input, Select, Textarea } from '@/components/ui/form';
 import { EmptyState, PageHeader, SearchInput } from '@/components/ui/misc';
 import { matchesProduct } from '@/components/ProductPicker';
-import type { PaymentMethod, StockPosition } from '@/types/db';
+import type { PaymentMethod, SaleChannel, StockPosition } from '@/types/db';
 
 interface CartLine { product: StockPosition; qty: string; price: string; discount: string }
 
 export default function NewSalePage() {
-  const { storeId } = useStore();
+  const { storeId, store } = useStore();
   const navigate = useNavigate();
   const { data: products = [] } = useStockPosition(storeId);
   const create = useRpc<Record<string, unknown>, { sale_id: string; number: number; total: number }>('create_sale');
@@ -29,6 +30,8 @@ export default function NewSalePage() {
   const [cart, setCart] = useState<CartLine[]>([]);
   const [discount, setDiscount] = useState('');
   const [payment, setPayment] = useState<PaymentMethod | ''>('pix');
+  const [channel, setChannel] = useState<SaleChannel>('balcao');
+  const [externalRef, setExternalRef] = useState('');
   const [notes, setNotes] = useState('');
 
   const sellable = useMemo(() => products.filter((p) => p.active && (p.sale_price != null || p.item_type === 'finished' || p.item_type === 'resale')), [products]);
@@ -63,7 +66,7 @@ export default function NewSalePage() {
       const r = await create.mutateAsync({
         p_store: storeId, p_request_id: requestId,
         p_data: {
-          payment_method: payment || null, discount: disc || 0, notes: notes || null,
+          payment_method: payment || null, channel, external_ref: isAppChannel(channel) ? externalRef.trim() || null : null, discount: disc || 0, notes: notes || null,
           items: lines.map((l) => ({ product_id: l.product.id, quantity: l.q, unit_price: l.p, discount: l.d || 0 })),
         },
       });
@@ -140,6 +143,30 @@ export default function NewSalePage() {
                   );
                 })}
               </ul>
+            )}
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Canal de venda">
+                {(a) => (
+                  <Select {...a} value={channel} onChange={(e) => {
+                    const c = e.target.value as SaleChannel;
+                    setChannel(c);
+                    setPayment(isAppChannel(c) ? '' : 'pix'); // app: o cliente paga à plataforma
+                  }}>
+                    {Object.entries(CHANNEL_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+                  </Select>
+                )}
+              </Field>
+              {isAppChannel(channel) && (
+                <Field label="Nº do pedido no app">
+                  {(a) => <Input {...a} placeholder="Opcional" value={externalRef} onChange={(e) => setExternalRef(e.target.value)} />}
+                </Field>
+              )}
+            </div>
+            {ruleFor(channel, store.payout_rules) && (
+              <p className="rounded-xl bg-acai-50 px-3 py-2 text-[12.5px] text-acai-900">
+                <span className="font-semibold capitalize">Repasse previsto: {formatPayout(payoutDate(channel, new Date(), store.payout_rules)!)}</span>
+                <span className="mt-0.5 block text-ink-muted">{CHANNEL_LABEL[channel]}: {describeRule(ruleFor(channel, store.payout_rules)!)}</span>
+              </p>
             )}
             <div className="grid grid-cols-2 gap-3">
               <Field label="Desconto geral (R$)" error={discError ?? undefined}>

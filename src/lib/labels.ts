@@ -1,4 +1,4 @@
-import type { Direction, ItemType, MemberRole, MovementReason, PaymentMethod, PurchaseStatus, SaleStatus, StockMode, StockStatus } from '@/types/db';
+import type { SaleChannel, Direction, ItemType, MemberRole, MovementReason, PaymentMethod, PurchaseStatus, SaleStatus, StockMode, StockStatus } from '@/types/db';
 
 export const ITEM_TYPE_LABEL: Record<ItemType, string> = {
   resale: 'Produto para revenda',
@@ -38,6 +38,14 @@ export const DIRECTION_LABEL: Record<Direction, string> = { in: 'Entrada', out: 
 export const PAYMENT_LABEL: Record<PaymentMethod, string> = {
   cash: 'Dinheiro', pix: 'Pix', debit: 'Cartão de débito', credit: 'Cartão de crédito', other: 'Outros',
 };
+
+export const CHANNEL_LABEL: Record<SaleChannel, string> = {
+  balcao: 'Balcão (loja)', ifood: 'iFood', '99food': '99Food', keeta: 'Keeta',
+};
+/** Rótulo tolerante: canais desconhecidos (ex.: integrações futuras) aparecem como estão. */
+export const channelLabel = (c: string) => CHANNEL_LABEL[c as SaleChannel] ?? c;
+/** Canais de aplicativo: o cliente paga à plataforma, que repassa à loja depois. */
+export const isAppChannel = (c: string) => c !== 'balcao';
 
 export const PURCHASE_STATUS_LABEL: Record<PurchaseStatus, string> = { draft: 'Rascunho', received: 'Recebida', cancelled: 'Cancelada' };
 export const SALE_STATUS_LABEL: Record<SaleStatus, string> = { confirmed: 'Confirmada', cancelled: 'Cancelada' };
