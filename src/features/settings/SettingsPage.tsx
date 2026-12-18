@@ -5,7 +5,7 @@ import { useAuth, useStore } from '@/contexts/AuthContext';
 import { supabase } from '@/lib/supabase';
 import { useAuditLogs, useCategories, useInvites, useMembers, useRpc, useUnits, useWrite } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
-import { CHANNEL_LABEL, ROLE_LABEL } from '@/lib/labels';
+import { APP_CHANNELS, CHANNEL_LABEL, ROLE_LABEL } from '@/lib/labels';
 import { DEFAULT_PAYOUT_RULE, WEEKDAY_NAME, describeRule, formatPayout, isValidRule, payoutDate, ruleFor, type PayoutRule } from '@/lib/payout';
 import { formatDateTime } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -82,8 +82,6 @@ function StoreTab() {
     </Card>
   );
 }
-
-const APP_CHANNELS = ['ifood', '99food', 'keeta'] as const;
 
 function PayoutTab() {
   const { store, storeId, isAdmin } = useStore();

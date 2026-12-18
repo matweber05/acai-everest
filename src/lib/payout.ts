@@ -1,4 +1,5 @@
 import { STORE_TZ } from '@/lib/format';
+import { isAppChannel } from '@/lib/labels';
 
 /**
  * Regra de repasse de um canal de aplicativo (configurável por loja em Configurações → Repasses).
@@ -24,9 +25,9 @@ export function isValidRule(r: unknown): r is PayoutRule {
   return (x.cycle === 'weekly' && int(x.weekday, 0, 6)) || (x.cycle === 'delay' && int(x.days, 0, 120)) || (x.cycle === 'monthly' && int(x.day, 1, 28));
 }
 
-/** Regra efetiva do canal: a salva pela loja (se válida) ou o padrão. Balcão não tem repasse. */
+/** Regra efetiva do canal: a salva pela loja (se válida) ou o padrão. Só canais de aplicativo têm repasse. */
 export function ruleFor(channel: string, stored?: Record<string, unknown> | null): PayoutRule | null {
-  if (channel === 'balcao') return null;
+  if (!isAppChannel(channel)) return null;
   const s = stored?.[channel];
   return isValidRule(s) ? s : DEFAULT_PAYOUT_RULE;
 }

@@ -6,7 +6,7 @@ import { useStore } from '@/contexts/AuthContext';
 import { useSales } from '@/lib/api';
 import { supabase } from '@/lib/supabase';
 import { errorMessage } from '@/lib/errors';
-import { CHANNEL_LABEL, PAYMENT_LABEL, SALE_STATUS_LABEL, channelLabel } from '@/lib/labels';
+import { CHANNEL_LABEL, PAYMENT_LABEL, SALE_STATUS_LABEL, channelLabel, isAppChannel } from '@/lib/labels';
 import { formatBRL, formatDateTime } from '@/lib/format';
 import { formatPayoutShort, payoutDate } from '@/lib/payout';
 import { downloadCSV } from '@/lib/csv';
@@ -76,7 +76,7 @@ export default function SalesPage() {
                   <TR key={s.id} className="cursor-pointer" onClick={() => navigate(`/vendas/${s.id}`)}>
                     <TD><Link to={`/vendas/${s.id}`} className="font-semibold hover:text-acai-700" onClick={(e) => e.stopPropagation()}>#{s.number}</Link></TD>
                     <TD className="whitespace-nowrap">{formatDateTime(s.sold_at)}</TD>
-                    <TD className="hidden sm:table-cell"><Badge tone={s.channel === 'balcao' ? 'neutral' : 'info'}>{channelLabel(s.channel)}</Badge></TD>
+                    <TD className="hidden sm:table-cell"><Badge tone={isAppChannel(s.channel) ? 'info' : 'neutral'}>{channelLabel(s.channel)}</Badge></TD>
                     <TD className="hidden text-ink-muted sm:table-cell">{s.payment_method ? PAYMENT_LABEL[s.payment_method] : '—'}</TD>
                     <TD className="hidden whitespace-nowrap text-ink-muted lg:table-cell">{s.status === 'confirmed' && payoutDate(s.channel, s.sold_at, store.payout_rules) ? formatPayoutShort(payoutDate(s.channel, s.sold_at, store.payout_rules)!) : '—'}</TD>
                     <TD className="hidden text-ink-muted md:table-cell">{s.profiles?.full_name ?? '—'}</TD>

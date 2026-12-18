@@ -71,3 +71,9 @@ describe('repasse configurável', () => {
   it('mensal: dia fixo do mês seguinte (virada de ano)', () => { expect(iso('99food', '2026-12-18T12:00:00-03:00', { '99food': { cycle: 'monthly', day: 10 } })).toBe('2027-01-10'); });
   it('regra salva inválida cai no padrão semanal/quarta', () => { expect(iso('keeta', '2026-12-18T12:00:00-03:00', { keeta: { cycle: 'delay', days: -5 } })).toBe('2026-12-23'); });
 });
+
+describe('canais sem repasse', () => {
+  it('balcão, indicação e revenda não têm data de repasse', () => {
+    for (const c of ['balcao', 'indicacao', 'revenda']) expect(payoutDate(c, '2026-12-18T12:00:00-03:00')).toBeNull();
+  });
+});

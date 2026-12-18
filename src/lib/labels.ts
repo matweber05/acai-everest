@@ -40,12 +40,13 @@ export const PAYMENT_LABEL: Record<PaymentMethod, string> = {
 };
 
 export const CHANNEL_LABEL: Record<SaleChannel, string> = {
-  balcao: 'Balcão (loja)', ifood: 'iFood', '99food': '99Food', keeta: 'Keeta',
+  balcao: 'Balcão', indicacao: 'Indicação', revenda: 'Revenda', ifood: 'iFood', '99food': '99Food', keeta: 'Keeta',
 };
 /** Rótulo tolerante: canais desconhecidos (ex.: integrações futuras) aparecem como estão. */
 export const channelLabel = (c: string) => CHANNEL_LABEL[c as SaleChannel] ?? c;
 /** Canais de aplicativo: o cliente paga à plataforma, que repassa à loja depois. */
-export const isAppChannel = (c: string) => c !== 'balcao';
+export const APP_CHANNELS = ['ifood', '99food', 'keeta'] as const;
+export const isAppChannel = (c: string) => (APP_CHANNELS as readonly string[]).includes(c);
 
 export const PURCHASE_STATUS_LABEL: Record<PurchaseStatus, string> = { draft: 'Rascunho', received: 'Recebida', cancelled: 'Cancelada' };
 export const SALE_STATUS_LABEL: Record<SaleStatus, string> = { confirmed: 'Confirmada', cancelled: 'Cancelada' };
