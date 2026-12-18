@@ -3,7 +3,7 @@ import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import * as D from '@radix-ui/react-dialog';
 import {
   ArrowDownToLine, ArrowUpFromLine, BarChart3, Boxes, ChevronDown, LayoutDashboard, LogOut, Menu, Package, Plus,
-  ReceiptText, Settings, ShoppingCart, Truck, Users, X, History,
+  ReceiptText, Settings, Wallet, Landmark, ShoppingCart, Truck, Users, X, History,
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useQuickActions } from '@/contexts/QuickActions';
@@ -21,6 +21,8 @@ const NAV = [
   { to: '/clientes', label: 'Clientes', icon: Users },
   { to: '/compras', label: 'Compras', icon: ShoppingCart },
   { to: '/fornecedores', label: 'Fornecedores', icon: Truck },
+  { to: '/financeiro', label: 'Financeiro', icon: Wallet, adminOnly: true },
+  { to: '/despesas', label: 'Despesas', icon: Landmark, adminOnly: true },
   { to: '/relatorios', label: 'Relatórios', icon: BarChart3 },
   { to: '/configuracoes', label: 'Usuários e configurações', icon: Settings },
 ];
@@ -39,13 +41,13 @@ function Brand({ compact }: { compact?: boolean }) {
 }
 
 function NavItems({ onNavigate }: { onNavigate?: () => void }) {
-  const { store } = useAuth();
+  const { store, isAdmin } = useAuth();
   const { data: receivables = [] } = useReceivables(store?.id ?? '');
   // alerta no menu: pagamentos de clientes atrasados ou vencendo hoje
   const dueCount = receivables.filter((r) => ['overdue', 'today'].includes(dueStatus(r.due_date))).length;
   return (
     <nav className="space-y-0.5" aria-label="Menu principal">
-      {NAV.map((n) => (
+      {NAV.filter((n) => !('adminOnly' in n) || isAdmin).map((n) => (
         <NavLink
           key={n.to}
           to={n.to}

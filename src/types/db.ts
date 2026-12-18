@@ -54,6 +54,7 @@ export interface Supplier {
   phone: string | null;
   email: string | null;
   document: string | null;
+  state_registration: string | null;
   address: string | null;
   notes: string | null;
   active: boolean;
@@ -330,4 +331,32 @@ export interface Dashboard {
   critical: { id: string; name: string; unit: string; quantity: number; min_stock: number; status: StockStatus }[];
   expiring: { lot_id: string; product_id: string; name: string; lot_code: string | null; remaining: number; unit: string; expiry_date: string; days: number }[];
   recent: { id: string; product: string; direction: Direction; reason: MovementReason; quantity: number; unit: string; occurred_at: string; user: string | null }[];
+}
+
+/** Retorno de get_financials (somente administradores). */
+export type ExpenseCategory = 'rent' | 'payroll' | 'utilities' | 'internet' | 'taxes' | 'marketing' | 'maintenance' | 'equipment' | 'fees' | 'other';
+export interface Expense {
+  id: string; store_id: string; description: string; category: ExpenseCategory; amount: number; expense_date: string;
+  recurrence: 'none' | 'monthly'; ends_on: string | null; notes: string | null; created_at: string;
+}
+export interface FinRow { revenue: number; cogs: number; cost_complete: boolean }
+export interface Financials {
+  period: { from: string; to: string; today: string };
+  kpis: {
+    sales_count: number; gross_revenue: number; discounts: number; revenue: number; cogs: number;
+    cost_complete: boolean; sales_missing_cost: number; avg_ticket: number; items_sold: number;
+    losses: number; internal_use: number;
+    purchases_count: number; purchases_total: number; purchases_freight: number; purchases_discounts: number;
+    received_in_period: number; receivable_open: number; receivable_overdue: number; receivable_due_7d: number; receivable_count: number;
+    stock_value: number;
+    channel_fees: number; expenses_total: number; expenses_recurring: number; expenses_oneoff: number;
+  };
+  daily: { day: string; sales: number; revenue: number; cogs: number; purchases: number }[];
+  by_product: (FinRow & { product_id: string; name: string; sku: string; category: string; unit: string; quantity: number; sales: number })[];
+  by_category: (FinRow & { name: string; quantity: number })[];
+  by_channel: (FinRow & { key: string; sales: number; fee_pct: number; fees: number })[];
+  by_payment: (FinRow & { key: string; sales: number })[];
+  expenses: { category: ExpenseCategory; value: number; count: number }[];
+  losses: { reason: MovementReason; value: number; count: number }[];
+  pricing: { product_id: string; name: string; sku: string; unit: string; category: string; sale_price: number; recipe: boolean; cost: number | null }[];
 }

@@ -7,7 +7,7 @@ import { useAuditLogs, useCategories, useInvites, useMembers, useRpc, useUnits, 
 import { errorMessage } from '@/lib/errors';
 import { APP_CHANNELS, CHANNEL_LABEL, ROLE_LABEL } from '@/lib/labels';
 import { DEFAULT_PAYOUT_RULE, WEEKDAY_NAME, describeRule, formatPayout, isValidRule, payoutDate, ruleFor, type PayoutRule } from '@/lib/payout';
-import { formatDateTime } from '@/lib/format';
+import { formatDateTime, parseDecimal } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { Card, CardBody, CardHeader } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -18,7 +18,7 @@ import { PageHeader, Spinner } from '@/components/ui/misc';
 import { Table, TBody, TD, TH, THead, TR } from '@/components/ui/table';
 import type { MemberRole } from '@/types/db';
 
-type Tab = 'loja' | 'repasses' | 'alertas' | 'cadastros' | 'usuarios' | 'perfil' | 'dados';
+type Tab = 'loja' | 'repasses' | 'taxas' | 'alertas' | 'cadastros' | 'usuarios' | 'perfil' | 'dados';
 
 function StoreTab() {
   const { store, storeId, isAdmin } = useStore();
@@ -78,6 +78,45 @@ function StoreTab() {
           <Field label="Endereço" className="sm:col-span-2">{(a) => <Input {...a} disabled={!isAdmin} value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} />}</Field>
         </div>
         {isAdmin && <div className="flex justify-end"><Button onClick={onSave} loading={save.isPending}>Salvar</Button></div>}
+      </CardBody>
+    </Card>
+  );
+}
+
+function FeesTab() {
+  const { store, storeId } = useStore();
+  const { refresh } = useAuth();
+  const channels = Object.keys(CHANNEL_LABEL) as (keyof typeof CHANNEL_LABEL)[];
+  const [fees, setFees] = useState<Record<string, string>>(
+    () => Object.fromEntries(channels.map((c) => [c, store.channel_fees?.[c] ? String(store.channel_fees[c]).replace('.', ',') : ''])),
+  );
+  const save = useWrite((v: Record<string, unknown>) => supabase.from('stores').update(v).eq('id', storeId).select('id').single());
+
+  async function onSave() {
+    const out: Record<string, number> = {};
+    for (const c of channels) {
+      const raw = fees[c].trim();
+      const n = raw === '' ? 0 : parseDecimal(raw);
+      if (Number.isNaN(n) || n < 0 || n > 100) return toast.error(`Taxa inválida em ${CHANNEL_LABEL[c]}: use um valor de 0 a 100.`);
+      if (n > 0) out[c] = Math.round(n * 100) / 100;
+    }
+    try { await save.mutateAsync({ channel_fees: out }); await refresh(); toast.success('Taxas salvas'); }
+    catch (e) { toast.error(errorMessage(e)); }
+  }
+
+  return (
+    <Card>
+      <CardHeader title="Taxas por canal de venda" description="Percentual que o canal cobra sobre cada venda (comissão do app, taxa da maquininha etc.). É descontado do lucro no Financeiro." />
+      <CardBody className="space-y-4">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {channels.map((c) => (
+            <Field key={c} label={CHANNEL_LABEL[c]} hint={c === 'balcao' ? 'Ex.: média das taxas de cartão/Pix' : undefined}>
+              {(a) => <Input {...a} inputMode="decimal" placeholder="0" value={fees[c]} onChange={(e) => setFees((f) => ({ ...f, [c]: e.target.value }))} />}
+            </Field>
+          ))}
+        </div>
+        <p className="text-[12.5px] text-ink-muted">Em %, de 0 a 100. A taxa vale para todas as vendas do período consultado (não guarda histórico): ao mudar o percentual, os relatórios passados são recalculados.</p>
+        <div className="flex justify-end"><Button onClick={onSave} loading={save.isPending}>Salvar taxas</Button></div>
       </CardBody>
     </Card>
   );
@@ -486,7 +525,7 @@ function DataTab() {
 export default function SettingsPage() {
   const { isAdmin } = useStore();
   const tabs: { id: Tab; label: string; admin?: boolean }[] = [
-    { id: 'loja', label: 'Loja' }, { id: 'repasses', label: 'Repasses dos apps' }, { id: 'alertas', label: 'Alertas e regras' }, { id: 'cadastros', label: 'Categorias e unidades' },
+    { id: 'loja', label: 'Loja' }, { id: 'repasses', label: 'Repasses dos apps' }, { id: 'taxas', label: 'Taxas por canal', admin: true }, { id: 'alertas', label: 'Alertas e regras' }, { id: 'cadastros', label: 'Categorias e unidades' },
     { id: 'usuarios', label: 'Usuários' }, { id: 'perfil', label: 'Meu perfil' }, { id: 'dados', label: 'Dados e auditoria', admin: true },
   ];
   const [tab, setTab] = useState<Tab>(isAdmin ? 'loja' : 'perfil');
@@ -504,6 +543,7 @@ export default function SettingsPage() {
       </div>
       {tab === 'loja' && <StoreTab />}
       {tab === 'repasses' && <PayoutTab />}
+      {tab === 'taxas' && isAdmin && <FeesTab />}
       {tab === 'alertas' && <AlertsTab />}
       {tab === 'cadastros' && <CatalogTab />}
       {tab === 'usuarios' && <UsersTab />}

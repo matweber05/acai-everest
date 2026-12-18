@@ -4,7 +4,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { supabase } from './supabase';
 import type {
   AuditLog, Category, CustomerSummary, Receivable, Dashboard, Direction, InventoryCount, InventoryCountItem, Lot, Movement, MovementReason,
-  Purchase, PurchaseItem, PurchaseStatus, Recipe, RecipeItem, Sale, SaleItem, SaleStatus, StockPosition, Supplier, Unit,
+  Expense, Financials, Purchase, PurchaseItem, PurchaseStatus, Recipe, RecipeItem, Sale, SaleItem, SaleStatus, StockPosition, Supplier, Unit,
 } from '@/types/db';
 
 async function unwrap<T>(p: PromiseLike<{ data: unknown; error: unknown }>): Promise<T> {
@@ -223,6 +223,21 @@ export const useDashboard = (storeId: string, from: string, to: string) =>
     queryKey: ['dashboard', storeId, from, to],
     placeholderData: keepPreviousData,
     queryFn: () => unwrap<Dashboard>(supabase.rpc('get_dashboard', { p_store: storeId, p_from: from, p_to: to })),
+  });
+
+export const useExpenses = (storeId: string, enabled = true) =>
+  useQuery({
+    queryKey: ['expenses', storeId],
+    enabled,
+    queryFn: () => unwrap<Expense[]>(supabase.from('expenses').select('*').eq('store_id', storeId).order('expense_date', { ascending: false })),
+  });
+
+export const useFinancials = (storeId: string, from: string, to: string, enabled = true) =>
+  useQuery({
+    queryKey: ['financials', storeId, from, to],
+    enabled,
+    placeholderData: keepPreviousData,
+    queryFn: () => unwrap<Financials>(supabase.rpc('get_financials', { p_store: storeId, p_from: from, p_to: to })),
   });
 
 // ---------- usuários ----------

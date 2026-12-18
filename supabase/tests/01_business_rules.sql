@@ -400,4 +400,33 @@ update public.customers set active = false where id = tst.get('cli')::uuid;
 select tst.throws($$select public.create_sale((select tst.get('store'))::uuid, jsonb_build_object('customer_id', tst.get('cli'), 'items', jsonb_build_array(jsonb_build_object('product_id', tst.get('agua'), 'quantity', 1, 'unit_price', 4))))$$, 'inativo', 'cliente inativo não recebe pedido');
 reset role;
 
+-- ---------------- financeiro ----------------
+select tst.login('mae@acai.test');
+set role authenticated;
+select tst.put('fin', public.get_financials(tst.get('store')::uuid, current_date - 30, current_date)::text);
+select tst.ok((tst.get('fin')::jsonb->'kpis'->>'revenue')::numeric = (select coalesce(sum(total), 0) from public.sales where status = 'confirmed'), 'financeiro: receita = soma das vendas confirmadas');
+select tst.ok((tst.get('fin')::jsonb->'kpis'->>'cogs')::numeric = (select coalesce(sum(cost_total), 0) from public.sales where status = 'confirmed'), 'financeiro: CMV = soma do custo das vendas');
+select tst.ok((select sum((x->>'revenue')::numeric) from jsonb_array_elements(tst.get('fin')::jsonb->'by_product') x)
+            = (tst.get('fin')::jsonb->'kpis'->>'gross_revenue')::numeric - (select coalesce(sum(discount), 0) from public.sales where status = 'confirmed'),
+  'financeiro: receita por produto fecha com a receita líquida de descontos de item');
+select tst.ok((select sum((x->>'revenue')::numeric) from jsonb_array_elements(tst.get('fin')::jsonb->'by_channel') x) = (tst.get('fin')::jsonb->'kpis'->>'revenue')::numeric, 'financeiro: receita por canal fecha com o total');
+select tst.ok((select sum((x->>'revenue')::numeric) from jsonb_array_elements(tst.get('fin')::jsonb->'daily') x) = (tst.get('fin')::jsonb->'kpis'->>'revenue')::numeric, 'financeiro: receita diária fecha com o total');
+-- despesas e taxas por canal
+insert into public.expenses(store_id, description, category, amount, expense_date) values (tst.get('store')::uuid, 'Conta de luz', 'utilities', 100, current_date);
+insert into public.expenses(store_id, description, category, amount, expense_date, recurrence) values (tst.get('store')::uuid, 'Aluguel', 'rent', 50, current_date - 10, 'monthly');
+insert into public.expenses(store_id, description, category, amount, expense_date) values (tst.get('store')::uuid, 'Fora do período', 'other', 999, current_date - 90);
+update public.stores set channel_fees = '{"balcao": 10}' where id = tst.get('store')::uuid;
+select tst.put('fin2', public.get_financials(tst.get('store')::uuid, current_date - 30, current_date)::text);
+select tst.ok((tst.get('fin2')::jsonb->'kpis'->>'expenses_total')::numeric = 150, 'financeiro: despesa avulsa + 1 ocorrência da recorrente; fora do período não entra');
+select tst.ok((tst.get('fin2')::jsonb->'kpis'->>'expenses_recurring')::numeric = 50, 'financeiro: despesa recorrente contada à parte');
+select tst.ok((tst.get('fin2')::jsonb->'kpis'->>'channel_fees')::numeric = round((tst.get('fin2')::jsonb->'kpis'->>'revenue')::numeric * 0.10, 2), 'financeiro: taxa do canal = 10% da receita');
+select tst.throws($$update public.expenses set store_id = gen_random_uuid()$$, 'permission|violates', 'despesa não troca de loja');
+select tst.throws($$select public.get_financials((select tst.get('store'))::uuid, current_date, current_date - 1)$$, 'inválido', 'financeiro: período invertido é recusado');
+reset role;
+select tst.login('func@acai.test');
+set role authenticated;
+select tst.throws($$select public.get_financials((select tst.get('store'))::uuid, current_date - 30, current_date)$$, '.', 'financeiro: operador não acessa');
+select tst.ok((select count(*) from public.expenses) = 0, 'operador não enxerga despesas');
+reset role;
+
 select tst.ok(true, 'TODOS OS TESTES DE REGRAS DE NEGÓCIO PASSARAM');

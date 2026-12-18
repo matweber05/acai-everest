@@ -1,4 +1,4 @@
-import type { SaleChannel, Direction, ItemType, MemberRole, MovementReason, PaymentMethod, PurchaseStatus, SaleStatus, StockMode, StockStatus } from '@/types/db';
+import type { SaleChannel, Direction, ItemType, MemberRole, MovementReason, PaymentMethod, PurchaseStatus, SaleStatus, StockMode, StockStatus, ExpenseCategory } from '@/types/db';
 
 export const ITEM_TYPE_LABEL: Record<ItemType, string> = {
   resale: 'Produto para revenda',
@@ -54,4 +54,9 @@ export const ROLE_LABEL: Record<MemberRole, string> = { admin: 'Administrador(a)
 
 export const STOCK_STATUS_LABEL: Record<StockStatus, string> = {
   ok: 'Normal', low: 'Abaixo do mínimo', out: 'Sem estoque', over: 'Acima do máximo', recipe: 'Ficha técnica',
+};
+
+export const EXPENSE_CATEGORY_LABEL: Record<ExpenseCategory, string> = {
+  rent: 'Aluguel', payroll: 'Salários e encargos', utilities: 'Energia, água e gás', internet: 'Internet e telefone', taxes: 'Impostos',
+  marketing: 'Marketing', maintenance: 'Manutenção', equipment: 'Equipamentos', fees: 'Taxas e tarifas bancárias', other: 'Outras',
 };

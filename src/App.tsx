@@ -32,6 +32,8 @@ const CustomersPage = lazy(() => import('@/features/customers/CustomersPage'));
 const CustomerDetailPage = lazy(() => import('@/features/customers/CustomerDetailPage'));
 const SuppliersPage = lazy(() => import('@/features/suppliers/SuppliersPage'));
 const ReportsPage = lazy(() => import('@/features/reports/ReportsPage'));
+const FinancePage = lazy(() => import('@/features/finance/FinancePage'));
+const ExpensesPage = lazy(() => import('@/features/finance/ExpensesPage'));
 const SettingsPage = lazy(() => import('@/features/settings/SettingsPage'));
 
 const queryClient = new QueryClient({
@@ -94,6 +96,8 @@ export default function App() {
                 <Route path="clientes" element={<CustomersPage />} />
                 <Route path="clientes/:id" element={<CustomerDetailPage />} />
                 <Route path="fornecedores" element={<SuppliersPage />} />
+                <Route path="financeiro" element={<FinancePage />} />
+                <Route path="despesas" element={<ExpensesPage />} />
                 <Route path="relatorios" element={<ReportsPage />} />
                 <Route path="configuracoes" element={<SettingsPage />} />
                 <Route path="*" element={<Navigate to="/" replace />} />
