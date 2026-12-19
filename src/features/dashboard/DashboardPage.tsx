@@ -69,61 +69,87 @@ const moneyTick = (v: number) => (Math.abs(v) >= 1000 ? `R$ ${(v / 1000).toLocal
 // ---------- filtro próprio dos gráficos de série temporal ----------
 type ChartPreset = 'day' | 'month' | 'year' | 'custom';
 const CHART_PRESET_LABEL: Record<ChartPreset, string> = { day: 'Dia', month: 'Mês', year: 'Ano', custom: 'Personalizado' };
-const CHART_PRESET_HINT: Record<ChartPreset, string> = { day: 'últimos 7 dias', month: 'mês atual', year: 'ano atual, por mês', custom: '' };
 type Bucket = { key: string; label: string; in_value: number; out_value: number; revenue: number };
 
-function chartRange(preset: ChartPreset, custom: { from: string; to: string }) {
-  const today = todayISO();
-  if (preset === 'day') return { from: addDaysISO(today, -6), to: today };
-  if (preset === 'month') return { from: `${today.slice(0, 8)}01`, to: today };
-  if (preset === 'year') return { from: `${today.slice(0, 4)}-01-01`, to: today };
-  return custom;
+const MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+const MONTHS_FULL = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+const monthName = (ym: string) => `${MONTHS_FULL[Number(ym.slice(5, 7)) - 1]} de ${ym.slice(0, 4)}`;
+const lastDayOfMonth = (ym: string) => addDaysISO(`${Number(ym.slice(5, 7)) === 12 ? Number(ym.slice(0, 4)) + 1 : ym.slice(0, 4)}-${String(Number(ym.slice(5, 7)) === 12 ? 1 : Number(ym.slice(5, 7)) + 1).padStart(2, '0')}-01`, -1);
+
+function chartRange(preset: ChartPreset, f: { day: string; month: string; year: string; custom: { from: string; to: string } }) {
+  if (preset === 'day') return { from: addDaysISO(f.day, -6), to: f.day };
+  if (preset === 'month') return { from: `${f.month}-01`, to: lastDayOfMonth(f.month) };
+  if (preset === 'year') return { from: `${f.year}-01-01`, to: `${f.year}-12-31` };
+  return f.custom;
 }
 
-const MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
-const monthLabel = (iso: string) => `${MONTHS[Number(iso.slice(5, 7)) - 1]}/${iso.slice(2, 4)}`;
-
 function useChartSeries(storeId: string) {
+  const today = todayISO();
   const [preset, setPreset] = useState<ChartPreset>('day');
-  const [custom, setCustom] = useState(() => { const t = todayISO(); return { from: addDaysISO(t, -29), to: t }; });
-  const range = useMemo(() => chartRange(preset, custom), [preset, custom]);
+  const [day, setDay] = useState(today);
+  const [month, setMonth] = useState(today.slice(0, 7));
+  const [year, setYear] = useState(today.slice(0, 4));
+  const [custom, setCustom] = useState(() => ({ from: addDaysISO(today, -29), to: today }));
+  const range = useMemo(() => chartRange(preset, { day, month, year, custom }), [preset, day, month, year, custom]);
   const q = useDashboard(storeId, range.from, range.to);
   const spanDays = Math.round((Date.parse(range.to) - Date.parse(range.from)) / 86400000) + 1;
   const monthly = preset === 'year' || (preset === 'custom' && spanDays > 92);
   const series = useMemo<Bucket[]>(() => {
-    const daily = q.data?.daily ?? [];
-    if (!monthly) return daily.map((d) => ({ key: d.day, label: shortDayLabel(d.day), in_value: d.in_value, out_value: d.out_value, revenue: d.revenue }));
+    const byDay = new Map((q.data?.daily ?? []).map((d) => [d.day, d]));
+    const out: Bucket[] = [];
+    if (!monthly) {
+      for (let d = range.from; d <= range.to && out.length < 400; d = addDaysISO(d, 1)) {
+        const r = byDay.get(d);
+        out.push({ key: d, label: preset === 'month' ? d.slice(8) : shortDayLabel(d), in_value: r?.in_value ?? 0, out_value: r?.out_value ?? 0, revenue: r?.revenue ?? 0 });
+      }
+      return out;
+    }
     const m = new Map<string, Bucket>();
-    for (const d of daily) {
-      const k = d.day.slice(0, 7);
-      const b = m.get(k) ?? { key: `${k}-01`, label: monthLabel(d.day), in_value: 0, out_value: 0, revenue: 0 };
-      b.in_value += d.in_value; b.out_value += d.out_value; b.revenue += d.revenue;
-      m.set(k, b);
+    for (let d = range.from; d <= range.to && m.size < 400; d = addDaysISO(lastDayOfMonth(d.slice(0, 7)), 1)) {
+      const k = d.slice(0, 7);
+      m.set(k, { key: k, label: preset === 'year' ? MONTHS[Number(k.slice(5, 7)) - 1] : `${MONTHS[Number(k.slice(5, 7)) - 1]}/${k.slice(2, 4)}`, in_value: 0, out_value: 0, revenue: 0 });
+    }
+    for (const r of byDay.values()) {
+      const b = m.get(r.day.slice(0, 7));
+      if (b) { b.in_value += r.in_value; b.out_value += r.out_value; b.revenue += r.revenue; }
     }
     return [...m.values()];
-  }, [q.data, monthly]);
-  return { preset, setPreset, custom, setCustom, range, series, monthly, isFetching: q.isFetching, error: q.error };
+  }, [q.data, monthly, range.from, range.to, preset]);
+  const periodText = preset === 'day' ? `7 dias até ${formatDate(day)}`
+    : preset === 'month' ? monthName(month)
+    : preset === 'year' ? year
+    : `${formatDate(range.from)} a ${formatDate(range.to)}${monthly ? ', por mês' : ''}`;
+  return { preset, setPreset, day, setDay, month, setMonth, year, setYear, custom, setCustom, series, monthly, periodText };
 }
 type ChartSeries = ReturnType<typeof useChartSeries>;
 
 function ChartFilter({ c }: { c: ChartSeries }) {
+  const field = 'h-8 px-2 text-[12.5px]';
   return (
     <div className="flex flex-col items-end gap-2">
       <Segmented ariaLabel="Período do gráfico" value={c.preset} onChange={c.setPreset}
         options={(['day', 'month', 'year', 'custom'] as ChartPreset[]).map((p) => ({ value: p, label: CHART_PRESET_LABEL[p] }))} />
+      {c.preset === 'day' && (
+        <Input type="date" aria-label="Dia final (mostra 7 dias até esta data)" value={c.day} onChange={(e) => e.target.value && c.setDay(e.target.value)} className={cn(field, 'w-[140px]')} />
+      )}
+      {c.preset === 'month' && (
+        <Input type="month" aria-label="Mês" value={c.month} onChange={(e) => e.target.value && c.setMonth(e.target.value)} className={cn(field, 'w-[150px]')} />
+      )}
+      {c.preset === 'year' && (
+        <Input type="number" aria-label="Ano" min={2000} max={2100} value={c.year} onChange={(e) => /^\d{4}$/.test(e.target.value) && c.setYear(e.target.value)} className={cn(field, 'w-[90px]')} />
+      )}
       {c.preset === 'custom' && (
         <div className="flex items-center gap-1.5">
-          <Input type="date" aria-label="Data inicial do gráfico" value={c.custom.from} max={c.custom.to} onChange={(e) => e.target.value && c.setCustom((x) => ({ ...x, from: e.target.value }))} className="h-8 w-[136px] px-2 text-[12.5px]" />
+          <Input type="date" aria-label="Data inicial do gráfico" value={c.custom.from} max={c.custom.to} onChange={(e) => e.target.value && c.setCustom((x) => ({ ...x, from: e.target.value }))} className={cn(field, 'w-[136px]')} />
           <span className="text-ink-muted">a</span>
-          <Input type="date" aria-label="Data final do gráfico" value={c.custom.to} min={c.custom.from} onChange={(e) => e.target.value && c.setCustom((x) => ({ ...x, to: e.target.value }))} className="h-8 w-[136px] px-2 text-[12.5px]" />
+          <Input type="date" aria-label="Data final do gráfico" value={c.custom.to} min={c.custom.from} onChange={(e) => e.target.value && c.setCustom((x) => ({ ...x, to: e.target.value }))} className={cn(field, 'w-[136px]')} />
         </div>
       )}
     </div>
   );
 }
 
-const chartDesc = (base: string, c: ChartSeries) =>
-  `${base} · ${c.preset === 'custom' ? `${formatDate(c.range.from)} a ${formatDate(c.range.to)}` : CHART_PRESET_HINT[c.preset]}${c.monthly && c.preset === 'custom' ? ', por mês' : ''}`;
+const chartDesc = (base: string, c: ChartSeries) => `${base} · ${c.periodText}`;
 
 export default function DashboardPage() {
   const { storeId, store, isAdmin } = useStore();
@@ -224,7 +250,7 @@ export default function DashboardPage() {
                     <ResponsiveContainer>
                       <BarChart data={flowChart.series} barGap={2} margin={{ left: 0, right: 8, top: 4 }}>
                         <CartesianGrid vertical={false} stroke={GRID} />
-                        <XAxis dataKey="label" tick={AXIS} axisLine={false} tickLine={false} minTickGap={12} />
+                        <XAxis dataKey="label" tick={AXIS} axisLine={false} tickLine={false} minTickGap={4} interval="preserveStartEnd" />
                         <YAxis tickFormatter={moneyTick} tick={AXIS} axisLine={false} tickLine={false} width={72} />
                         <Tooltip content={<ChartTooltip />} cursor={{ fill: 'rgba(145,33,159,0.06)' }} />
                         <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12.5 }} />
@@ -245,7 +271,7 @@ export default function DashboardPage() {
                     <ResponsiveContainer>
                       <BarChart data={salesChart.series} margin={{ left: 0, right: 8, top: 4 }}>
                         <CartesianGrid vertical={false} stroke={GRID} />
-                        <XAxis dataKey="label" tick={AXIS} axisLine={false} tickLine={false} minTickGap={12} />
+                        <XAxis dataKey="label" tick={AXIS} axisLine={false} tickLine={false} minTickGap={4} interval="preserveStartEnd" />
                         <YAxis tickFormatter={moneyTick} tick={AXIS} axisLine={false} tickLine={false} width={72} />
                         <Tooltip content={<ChartTooltip />} cursor={{ fill: 'rgba(145,33,159,0.06)' }} />
                         <Bar dataKey="revenue" name="Receita" fill={C_MAIN} radius={[4, 4, 0, 0]} maxBarSize={28} />
