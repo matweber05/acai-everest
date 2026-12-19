@@ -10,7 +10,7 @@ import {
 import { useStore } from '@/contexts/AuthContext';
 import { useQuickActions } from '@/contexts/QuickActions';
 import { useDashboard } from '@/lib/api';
-import { formatBRL, formatDate, formatDateTime, formatInt, formatPct, formatQty, shortDayLabel } from '@/lib/format';
+import { addDaysISO, todayISO, formatBRL, formatDate, formatDateTime, formatInt, formatPct, formatQty, shortDayLabel } from '@/lib/format';
 import { periodFromPreset, PERIOD_LABEL, type PeriodPreset } from '@/lib/period';
 import { grossMargin } from '@/lib/money';
 import { REASON_LABEL } from '@/lib/labels';
@@ -66,6 +66,65 @@ const plural = (n: number, one: string, many: string) => `${formatInt(n)} ${n ==
 
 const moneyTick = (v: number) => (Math.abs(v) >= 1000 ? `R$ ${(v / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} mil` : `R$ ${v.toLocaleString('pt-BR')}`);
 
+// ---------- filtro próprio dos gráficos de série temporal ----------
+type ChartPreset = 'day' | 'month' | 'year' | 'custom';
+const CHART_PRESET_LABEL: Record<ChartPreset, string> = { day: 'Dia', month: 'Mês', year: 'Ano', custom: 'Personalizado' };
+const CHART_PRESET_HINT: Record<ChartPreset, string> = { day: 'últimos 7 dias', month: 'mês atual', year: 'ano atual, por mês', custom: '' };
+type Bucket = { key: string; label: string; in_value: number; out_value: number; revenue: number };
+
+function chartRange(preset: ChartPreset, custom: { from: string; to: string }) {
+  const today = todayISO();
+  if (preset === 'day') return { from: addDaysISO(today, -6), to: today };
+  if (preset === 'month') return { from: `${today.slice(0, 8)}01`, to: today };
+  if (preset === 'year') return { from: `${today.slice(0, 4)}-01-01`, to: today };
+  return custom;
+}
+
+const MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+const monthLabel = (iso: string) => `${MONTHS[Number(iso.slice(5, 7)) - 1]}/${iso.slice(2, 4)}`;
+
+function useChartSeries(storeId: string) {
+  const [preset, setPreset] = useState<ChartPreset>('day');
+  const [custom, setCustom] = useState(() => { const t = todayISO(); return { from: addDaysISO(t, -29), to: t }; });
+  const range = useMemo(() => chartRange(preset, custom), [preset, custom]);
+  const q = useDashboard(storeId, range.from, range.to);
+  const spanDays = Math.round((Date.parse(range.to) - Date.parse(range.from)) / 86400000) + 1;
+  const monthly = preset === 'year' || (preset === 'custom' && spanDays > 92);
+  const series = useMemo<Bucket[]>(() => {
+    const daily = q.data?.daily ?? [];
+    if (!monthly) return daily.map((d) => ({ key: d.day, label: shortDayLabel(d.day), in_value: d.in_value, out_value: d.out_value, revenue: d.revenue }));
+    const m = new Map<string, Bucket>();
+    for (const d of daily) {
+      const k = d.day.slice(0, 7);
+      const b = m.get(k) ?? { key: `${k}-01`, label: monthLabel(d.day), in_value: 0, out_value: 0, revenue: 0 };
+      b.in_value += d.in_value; b.out_value += d.out_value; b.revenue += d.revenue;
+      m.set(k, b);
+    }
+    return [...m.values()];
+  }, [q.data, monthly]);
+  return { preset, setPreset, custom, setCustom, range, series, monthly, isFetching: q.isFetching, error: q.error };
+}
+type ChartSeries = ReturnType<typeof useChartSeries>;
+
+function ChartFilter({ c }: { c: ChartSeries }) {
+  return (
+    <div className="flex flex-col items-end gap-2">
+      <Segmented ariaLabel="Período do gráfico" value={c.preset} onChange={c.setPreset}
+        options={(['day', 'month', 'year', 'custom'] as ChartPreset[]).map((p) => ({ value: p, label: CHART_PRESET_LABEL[p] }))} />
+      {c.preset === 'custom' && (
+        <div className="flex items-center gap-1.5">
+          <Input type="date" aria-label="Data inicial do gráfico" value={c.custom.from} max={c.custom.to} onChange={(e) => e.target.value && c.setCustom((x) => ({ ...x, from: e.target.value }))} className="h-8 w-[136px] px-2 text-[12.5px]" />
+          <span className="text-ink-muted">a</span>
+          <Input type="date" aria-label="Data final do gráfico" value={c.custom.to} min={c.custom.from} onChange={(e) => e.target.value && c.setCustom((x) => ({ ...x, to: e.target.value }))} className="h-8 w-[136px] px-2 text-[12.5px]" />
+        </div>
+      )}
+    </div>
+  );
+}
+
+const chartDesc = (base: string, c: ChartSeries) =>
+  `${base} · ${c.preset === 'custom' ? `${formatDate(c.range.from)} a ${formatDate(c.range.to)}` : CHART_PRESET_HINT[c.preset]}${c.monthly && c.preset === 'custom' ? ', por mês' : ''}`;
+
 export default function DashboardPage() {
   const { storeId, store, isAdmin } = useStore();
   const { openMovement } = useQuickActions();
@@ -75,10 +134,15 @@ export default function DashboardPage() {
   const period = useMemo(() => periodFromPreset(preset, custom), [preset, custom]);
   const { data, isLoading, error, refetch, isFetching } = useDashboard(storeId, period.from, period.to);
 
+  const flowChart = useChartSeries(storeId);
+  const salesChart = useChartSeries(storeId);
+
   const k = data?.kpis;
   const margin = k ? grossMargin(k.revenue, k.cogs, k.cost_complete) : null;
   const isEmpty = k && k.active_skus === 0;
   const hasMovements = !!data?.daily.some((d) => d.in_count + d.out_count > 0);
+  const flowHas = flowChart.series.some((d) => d.in_value + d.out_value > 0);
+  const salesHas = salesChart.series.some((d) => d.revenue > 0);
 
   return (
     <>
@@ -153,14 +217,14 @@ export default function DashboardPage() {
 
           <div className="grid gap-5 lg:grid-cols-2">
             <Card>
-              <CardHeader title="Entradas × saídas por dia" description="Valor movimentado, a preço de custo" />
+              <CardHeader title="Entradas × saídas" description={chartDesc('Valor movimentado, a preço de custo', flowChart)} action={<ChartFilter c={flowChart} />} />
               <CardBody>
-                {hasMovements ? (
+                {flowHas ? (
                   <div className="h-64" role="img" aria-label="Gráfico de barras de entradas e saídas por dia">
                     <ResponsiveContainer>
-                      <BarChart data={data.daily} barGap={2} margin={{ left: 0, right: 8, top: 4 }}>
+                      <BarChart data={flowChart.series} barGap={2} margin={{ left: 0, right: 8, top: 4 }}>
                         <CartesianGrid vertical={false} stroke={GRID} />
-                        <XAxis dataKey="day" tickFormatter={shortDayLabel} tick={AXIS} axisLine={false} tickLine={false} minTickGap={12} />
+                        <XAxis dataKey="label" tick={AXIS} axisLine={false} tickLine={false} minTickGap={12} />
                         <YAxis tickFormatter={moneyTick} tick={AXIS} axisLine={false} tickLine={false} width={72} />
                         <Tooltip content={<ChartTooltip />} cursor={{ fill: 'rgba(145,33,159,0.06)' }} />
                         <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12.5 }} />
@@ -174,14 +238,14 @@ export default function DashboardPage() {
             </Card>
 
             <Card>
-              <CardHeader title="Evolução das vendas" description="Receita bruta por dia" />
+              <CardHeader title="Evolução das vendas" description={chartDesc('Receita bruta', salesChart)} action={<ChartFilter c={salesChart} />} />
               <CardBody>
-                {k.sales_count > 0 ? (
+                {salesHas ? (
                   <div className="h-64" role="img" aria-label="Gráfico de vendas por dia">
                     <ResponsiveContainer>
-                      <BarChart data={data.daily} margin={{ left: 0, right: 8, top: 4 }}>
+                      <BarChart data={salesChart.series} margin={{ left: 0, right: 8, top: 4 }}>
                         <CartesianGrid vertical={false} stroke={GRID} />
-                        <XAxis dataKey="day" tickFormatter={shortDayLabel} tick={AXIS} axisLine={false} tickLine={false} minTickGap={12} />
+                        <XAxis dataKey="label" tick={AXIS} axisLine={false} tickLine={false} minTickGap={12} />
                         <YAxis tickFormatter={moneyTick} tick={AXIS} axisLine={false} tickLine={false} width={72} />
                         <Tooltip content={<ChartTooltip />} cursor={{ fill: 'rgba(145,33,159,0.06)' }} />
                         <Bar dataKey="revenue" name="Receita" fill={C_MAIN} radius={[4, 4, 0, 0]} maxBarSize={28} />
