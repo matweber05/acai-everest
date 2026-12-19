@@ -119,7 +119,8 @@ function useChartSeries(storeId: string) {
     : preset === 'month' ? monthName(month)
     : preset === 'year' ? year
     : `${formatDate(range.from)} a ${formatDate(range.to)}${monthly ? ', por mês' : ''}`;
-  return { preset, setPreset, day, setDay, month, setMonth, year, setYear, custom, setCustom, series, monthly, periodText };
+  const totals = series.reduce((t, b) => ({ in_value: t.in_value + b.in_value, out_value: t.out_value + b.out_value, revenue: t.revenue + b.revenue }), { in_value: 0, out_value: 0, revenue: 0 });
+  return { totals, preset, setPreset, day, setDay, month, setMonth, year, setYear, custom, setCustom, series, monthly, periodText };
 }
 type ChartSeries = ReturnType<typeof useChartSeries>;
 
@@ -145,6 +146,19 @@ function ChartFilter({ c }: { c: ChartSeries }) {
           <Input type="date" aria-label="Data final do gráfico" value={c.custom.to} min={c.custom.from} onChange={(e) => e.target.value && c.setCustom((x) => ({ ...x, to: e.target.value }))} className={cn(field, 'w-[136px]')} />
         </div>
       )}
+    </div>
+  );
+}
+
+function Totals({ items }: { items: { label: string; value: number; color: string }[] }) {
+  return (
+    <div className="mb-2 flex flex-wrap gap-x-6 gap-y-1">
+      {items.map((i) => (
+        <div key={i.label} className="text-[12.5px] text-ink-muted">
+          <span className="mr-1.5 inline-block h-2 w-2 rounded-full" style={{ background: i.color }} />
+          {i.label}: <b className="text-[15px] text-ink tabular">{formatBRL(i.value)}</b>
+        </div>
+      ))}
     </div>
   );
 }
@@ -245,7 +259,8 @@ export default function DashboardPage() {
             <Card>
               <CardHeader title="Entradas × saídas" description={chartDesc('Valor movimentado, a preço de custo', flowChart)} action={<ChartFilter c={flowChart} />} />
               <CardBody>
-                {flowHas ? (
+                {flowHas ? (<>
+                  <Totals items={[{ label: 'Total de entradas', value: flowChart.totals.in_value, color: C_IN }, { label: 'Total de saídas', value: flowChart.totals.out_value, color: C_OUT }]} />
                   <div className="h-64" role="img" aria-label="Gráfico de barras de entradas e saídas por dia">
                     <ResponsiveContainer>
                       <BarChart data={flowChart.series} barGap={2} margin={{ left: 0, right: 8, top: 4 }}>
@@ -258,7 +273,7 @@ export default function DashboardPage() {
                         <Bar dataKey="out_value" name="Saídas" fill={C_OUT} radius={[4, 4, 0, 0]} maxBarSize={22} />
                       </BarChart>
                     </ResponsiveContainer>
-                  </div>
+                  </div></>
                 ) : <EmptyState title="Sem movimentações no período" description="Registre entradas e saídas para ver o gráfico." />}
               </CardBody>
             </Card>
@@ -266,7 +281,8 @@ export default function DashboardPage() {
             <Card>
               <CardHeader title="Evolução das vendas" description={chartDesc('Receita bruta', salesChart)} action={<ChartFilter c={salesChart} />} />
               <CardBody>
-                {salesHas ? (
+                {salesHas ? (<>
+                  <Totals items={[{ label: 'Total vendido', value: salesChart.totals.revenue, color: C_MAIN }]} />
                   <div className="h-64" role="img" aria-label="Gráfico de vendas por dia">
                     <ResponsiveContainer>
                       <BarChart data={salesChart.series} margin={{ left: 0, right: 8, top: 4 }}>
@@ -277,7 +293,7 @@ export default function DashboardPage() {
                         <Bar dataKey="revenue" name="Receita" fill={C_MAIN} radius={[4, 4, 0, 0]} maxBarSize={28} />
                       </BarChart>
                     </ResponsiveContainer>
-                  </div>
+                  </div></>
                 ) : <EmptyState title="Nenhuma venda no período" description="Lance vendas em “Lançar venda”." />}
               </CardBody>
             </Card>
