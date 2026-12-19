@@ -27,6 +27,14 @@ const NAV = [
   { to: '/configuracoes', label: 'Usuários e configurações', icon: Settings },
 ];
 
+function Greeting() {
+  const { profile } = useAuth();
+  const h = new Date().getHours();
+  const saudacao = h >= 5 && h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite';
+  const nome = (profile?.full_name || profile?.email?.split('@')[0] || '').trim().split(/\s+/)[0];
+  return <div className="text-[15px] font-semibold text-ink">{saudacao}{nome ? `, ${nome}` : ''}!</div>;
+}
+
 function Brand({ compact }: { compact?: boolean }) {
   const { store } = useAuth();
   return (
@@ -173,7 +181,9 @@ export function AppLayout() {
       </header>
 
       {/* Barra de ações no desktop */}
-      <div className="sticky top-0 z-20 hidden items-center justify-end gap-2 border-b border-line bg-surface/85 px-8 py-3 backdrop-blur lg:flex">
+      <div className="sticky top-0 z-20 hidden items-center justify-between gap-2 border-b border-line bg-surface/85 px-8 py-3 backdrop-blur lg:flex">
+        <Greeting />
+        <div className="flex items-center gap-2">
         <button onClick={() => openMovement('in')} className="inline-flex h-9 items-center gap-2 rounded-xl bg-leaf-500 px-3.5 text-[13px] font-semibold text-white hover:bg-leaf-600">
           <ArrowDownToLine className="h-4 w-4" />Registrar entrada
         </button>
@@ -183,6 +193,7 @@ export function AppLayout() {
         <button onClick={() => navigate('/vendas/nova')} className="inline-flex h-9 items-center gap-2 rounded-xl bg-mango-400 px-3.5 text-[13px] font-semibold text-acai-950 hover:bg-[#EFBD33]">
           <ReceiptText className="h-4 w-4" />Lançar venda
         </button>
+        </div>
       </div>
 
       <main id="conteudo" key={location.pathname} className="mx-auto max-w-7xl px-4 pb-28 pt-5 sm:px-6 lg:px-8 lg:pb-12 lg:pt-6">
