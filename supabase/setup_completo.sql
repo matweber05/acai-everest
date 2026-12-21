@@ -2803,3 +2803,6 @@ grant execute on function public.get_financials(uuid, date, date) to authenticat
 
 -- 20261013000013_supplier_state_registration
 alter table public.suppliers add column if not exists state_registration text;
+
+-- ===== Migration 014: forma de pagamento "Transferência" =====
+alter type public.payment_method add value if not exists 'transfer';

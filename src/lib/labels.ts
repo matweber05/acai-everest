@@ -36,7 +36,7 @@ export const EXIT_REASONS: MovementReason[] = ['sale', 'internal_use', 'loss', '
 export const DIRECTION_LABEL: Record<Direction, string> = { in: 'Entrada', out: 'Saída' };
 
 export const PAYMENT_LABEL: Record<PaymentMethod, string> = {
-  cash: 'Dinheiro', pix: 'Pix', debit: 'Cartão de débito', credit: 'Cartão de crédito', app: "App's", invoiced: 'Faturado', other: 'Outros',
+  cash: 'Dinheiro', pix: 'Pix', debit: 'Cartão de débito', credit: 'Cartão de crédito', app: "App's", invoiced: 'Faturado', transfer: 'Transferência', other: 'Outros',
 };
 
 export const CHANNEL_LABEL: Record<SaleChannel, string> = {

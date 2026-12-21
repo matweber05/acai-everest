@@ -10,7 +10,7 @@ export type MovementReason =
 export type PurchaseStatus = 'draft' | 'received' | 'cancelled';
 export type SaleStatus = 'confirmed' | 'cancelled';
 export type SaleChannel = 'balcao' | 'indicacao' | 'revenda' | 'ifood' | '99food' | 'keeta';
-export type PaymentMethod = 'cash' | 'pix' | 'debit' | 'credit' | 'app' | 'invoiced' | 'other';
+export type PaymentMethod = 'cash' | 'pix' | 'debit' | 'credit' | 'app' | 'invoiced' | 'transfer' | 'other';
 export type InventoryStatus = 'open' | 'confirmed' | 'cancelled';
 export type StockStatus = 'ok' | 'low' | 'out' | 'over' | 'recipe';
 

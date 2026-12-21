@@ -191,7 +191,7 @@ function Content({ d, tab, setTab, sort, setSort }: { d: Financials; tab: Tab; s
         </div>
         {tab === 'product' && <ByProduct d={d} sort={sort} totalProfit={grossValue} />}
         {tab === 'category' && <Grouped rows={d.by_category.map((r) => ({ ...r, label: r.name, sales: null }))} first="Categoria" file="categoria" total={d.kpis} />}
-        {tab === 'channel' && <Grouped rows={d.by_channel.map((r) => ({ ...r, label: channelLabel(r.key), quantity: null, fees: r.fees }))} first="Canal" file="canal" total={d.kpis} />}
+        {tab === 'channel' && <Grouped rows={d.by_channel.map((r) => ({ ...r, key: r.key, label: channelLabel(r.key), quantity: null, fees: r.fees }))} first="Canal" file="canal" total={d.kpis} period={period} salesHref={(r) => `/vendas?canal=${encodeURIComponent(r.key as string)}&de=${period.from}&ate=${period.to}&situacao=confirmed`} />}
         {tab === 'payment' && <Grouped rows={d.by_payment.map((r) => ({ ...r, label: PAYMENT_LABEL[r.key as PaymentMethod] ?? r.key, quantity: null }))} first="Forma de pagamento" file="pagamento" total={d.kpis} />}
         {tab === 'expenses' && <Expenses d={d} />}
         {tab === 'losses' && <Losses d={d} />}
@@ -206,11 +206,11 @@ function Content({ d, tab, setTab, sort, setSort }: { d: Financials; tab: Tab; s
   );
 }
 
-interface GroupRow extends FinRow { label: string; quantity: number | null; sales: number | null; fees?: number }
+interface GroupRow extends FinRow { key?: string; label: string; quantity: number | null; sales: number | null; fees?: number }
 
 const afterFees = (r: GroupRow) => { const p = profitOf(r); return p ? money(toCents(p.profit) - toCents(r.fees ?? 0)) : null; };
 
-function Grouped({ rows, first, file, total }: { rows: GroupRow[]; first: string; file: string; total: Financials['kpis'] }) {
+function Grouped({ rows, first, file, total, period, salesHref }: { rows: GroupRow[]; first: string; file: string; total: Financials['kpis']; period?: { from: string; to: string }; salesHref?: (r: GroupRow) => string }) {
   const withFees = rows.some((r) => r.fees != null);
   const cols: CsvColumn<GroupRow>[] = [
     { header: first, value: (r) => r.label }, { header: 'Receita', value: (r) => r.revenue }, { header: 'Custo', value: (r) => (r.cost_complete ? r.cogs : null) },
@@ -221,6 +221,7 @@ function Grouped({ rows, first, file, total }: { rows: GroupRow[]; first: string
   return (
     <>
       <ExportBar onExport={() => downloadCSV(`financeiro-${file}.csv`, rows, cols)} />
+      {period && <p className="px-4 pb-2 text-[13px] text-ink-muted">Vendas confirmadas de <strong>{formatDate(period.from)}</strong> a <strong>{formatDate(period.to)}</strong>{salesHref ? '. Clique no número de vendas para ver quais são.' : '.'}</p>}
       <Table>
         <THead><tr><TH>{first}</TH><TH className="text-right">{rows[0].sales != null ? 'Vendas' : 'Qtd.'}</TH><TH className="text-right">Receita</TH><TH className="text-right">% da receita</TH><TH className="text-right">Custo</TH><TH className="text-right">Lucro</TH><TH className="text-right">Margem</TH>{withFees && <><TH className="text-right">Taxas</TH><TH className="text-right">Lucro após taxas</TH></>}</tr></THead>
         <TBody>
@@ -230,7 +231,7 @@ function Grouped({ rows, first, file, total }: { rows: GroupRow[]; first: string
             return (
               <TR key={r.label}>
                 <TD className="font-medium">{r.label}</TD>
-                <TD className="text-right tabular">{formatInt(r.sales ?? r.quantity)}</TD>
+                <TD className="text-right tabular">{salesHref && r.sales != null ? <Link to={salesHref(r)} className="font-semibold text-acai-700 underline-offset-2 hover:underline" title="Ver as vendas deste canal no período">{formatInt(r.sales)}</Link> : formatInt(r.sales ?? r.quantity)}</TD>
                 <TD className="text-right tabular">{formatBRL(r.revenue)}</TD>
                 <TD className="text-right tabular text-ink-muted">{total.revenue > 0 ? formatPct(Math.round((r.revenue / total.revenue) * 1000) / 10) : '—'}</TD>
                 <TD className="text-right tabular">{r.cost_complete ? formatBRL(r.cogs) : '—'}</TD>

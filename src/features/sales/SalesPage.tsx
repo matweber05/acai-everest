@@ -23,7 +23,7 @@ export default function SalesPage() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const { data: customers = [] } = useCustomers(storeId);
-  const [f, setF] = useState<{ from?: string; to?: string; status?: SaleStatus | ''; channel?: string; customerId?: string }>({ customerId: params.get('cliente') || undefined });
+  const [f, setF] = useState<{ from?: string; to?: string; status?: SaleStatus | ''; channel?: string; customerId?: string }>({ customerId: params.get('cliente') || undefined, channel: params.get('canal') || undefined, from: params.get('de') || undefined, to: params.get('ate') || undefined, status: (params.get('situacao') as SaleStatus) || undefined });
   const [page, setPage] = useState(1);
   const { data, isLoading, error, refetch } = useSales(storeId, f, page);
   const [exporting, setExporting] = useState(false);
