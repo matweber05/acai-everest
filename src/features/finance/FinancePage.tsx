@@ -90,12 +90,12 @@ export default function FinancePage() {
       />
       {error ? <Card><ErrorState error={error} onRetry={() => refetch()} /></Card> : isLoading || !data ? (
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{Array.from({ length: 12 }).map((_, i) => <Skeleton key={i} className="h-[104px] rounded-2xl" />)}</div>
-      ) : <Content d={data} tab={tab} setTab={setTab} sort={sort} setSort={setSort} />}
+      ) : <Content d={data} period={period} tab={tab} setTab={setTab} sort={sort} setSort={setSort} />}
     </>
   );
 }
 
-function Content({ d, tab, setTab, sort, setSort }: { d: Financials; tab: Tab; setTab: (t: Tab) => void; sort: Sort; setSort: (s: Sort) => void }) {
+function Content({ d, period, tab, setTab, sort, setSort }: { d: Financials; period: { from: string; to: string }; tab: Tab; setTab: (t: Tab) => void; sort: Sort; setSort: (s: Sort) => void }) {
   const k = d.kpis;
   // lucro parcial (só com custos conhecidos) para o resultado, mesmo quando há vendas sem custo
   const grossValue = money(toCents(k.revenue) - toCents(k.cogs));
