@@ -109,7 +109,12 @@ export default function SaleDetailPage() {
               <div className="flex justify-between"><dt className="text-ink-muted">Custo dos produtos</dt><dd className="tabular">{sale.cost_complete ? formatBRL(sale.cost_total) : 'incompleto'}</dd></div>
               <div className="flex justify-between"><dt className="text-ink-muted">Margem bruta est.</dt><dd className="tabular">{margin ? `${formatBRL(margin.value)} (${margin.pct}%)` : '—'}</dd></div>
             </dl>
-            {sale.notes && <p className="mt-4 rounded-xl bg-surface p-3 text-sm text-ink-muted">{sale.notes}</p>}
+            {sale.notes && (
+              <div className="mt-4 rounded-xl bg-surface p-3 text-sm">
+                <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-ink-muted">Observações</p>
+                <p className="whitespace-pre-wrap text-ink">{sale.notes}</p>
+              </div>
+            )}
           </CardBody>
         </Card>
       </div>
