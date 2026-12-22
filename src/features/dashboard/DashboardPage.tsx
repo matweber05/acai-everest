@@ -119,8 +119,10 @@ function useChartSeries(storeId: string) {
     : preset === 'month' ? monthName(month)
     : preset === 'year' ? year
     : `${formatDate(range.from)} a ${formatDate(range.to)}${monthly ? ', por mês' : ''}`;
-  const totals = series.reduce((t, b) => ({ in_value: t.in_value + b.in_value, out_value: t.out_value + b.out_value, revenue: t.revenue + b.revenue }), { in_value: 0, out_value: 0, revenue: 0 });
-  return { totals, preset, setPreset, day, setDay, month, setMonth, year, setYear, custom, setCustom, series, monthly, periodText };
+  const totalBuckets = preset === 'day' ? series.filter((b) => b.key === day) : series;
+  const totals = totalBuckets.reduce((t, b) => ({ in_value: t.in_value + b.in_value, out_value: t.out_value + b.out_value, revenue: t.revenue + b.revenue }), { in_value: 0, out_value: 0, revenue: 0 });
+  const totalsLabel = preset === 'day' ? ` em ${formatDate(day)}` : '';
+  return { totals, totalsLabel, preset, setPreset, day, setDay, month, setMonth, year, setYear, custom, setCustom, series, monthly, periodText };
 }
 type ChartSeries = ReturnType<typeof useChartSeries>;
 
@@ -260,13 +262,13 @@ export default function DashboardPage() {
               <CardHeader title="Entradas × saídas" description={chartDesc('Valor movimentado, a preço de custo', flowChart)} action={<ChartFilter c={flowChart} />} />
               <CardBody>
                 {flowHas ? (<>
-                  <Totals items={[{ label: 'Total de entradas', value: flowChart.totals.in_value, color: C_IN }, { label: 'Total de saídas', value: flowChart.totals.out_value, color: C_OUT }]} />
+                  <Totals items={[{ label: `Total de entradas${flowChart.totalsLabel}`, value: flowChart.totals.in_value, color: C_IN }, { label: `Total de saídas${flowChart.totalsLabel}`, value: flowChart.totals.out_value, color: C_OUT }]} />
                   <div className="h-64" role="img" aria-label="Gráfico de barras de entradas e saídas por dia">
                     <ResponsiveContainer>
-                      <BarChart data={flowChart.series} barGap={2} margin={{ left: 0, right: 8, top: 4 }}>
+                      <BarChart data={flowChart.series} barGap={2} margin={{ left: 0, right: 8, top: 16 }}>
                         <CartesianGrid vertical={false} stroke={GRID} />
                         <XAxis dataKey="label" tick={AXIS} axisLine={false} tickLine={false} minTickGap={4} interval="preserveStartEnd" />
-                        <YAxis tickFormatter={moneyTick} tick={AXIS} axisLine={false} tickLine={false} width={72} />
+                        <YAxis tickFormatter={moneyTick} tick={AXIS} axisLine={false} tickLine={false} width={88} />
                         <Tooltip content={<ChartTooltip />} cursor={{ fill: 'rgba(145,33,159,0.06)' }} />
                         <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12.5 }} />
                         <Bar dataKey="in_value" name="Entradas" fill={C_IN} radius={[4, 4, 0, 0]} maxBarSize={22} />
@@ -282,13 +284,13 @@ export default function DashboardPage() {
               <CardHeader title="Evolução das vendas" description={chartDesc('Receita bruta', salesChart)} action={<ChartFilter c={salesChart} />} />
               <CardBody>
                 {salesHas ? (<>
-                  <Totals items={[{ label: 'Total vendido', value: salesChart.totals.revenue, color: C_MAIN }]} />
+                  <Totals items={[{ label: `Total vendido${salesChart.totalsLabel}`, value: salesChart.totals.revenue, color: C_MAIN }]} />
                   <div className="h-64" role="img" aria-label="Gráfico de vendas por dia">
                     <ResponsiveContainer>
-                      <BarChart data={salesChart.series} margin={{ left: 0, right: 8, top: 4 }}>
+                      <BarChart data={salesChart.series} margin={{ left: 0, right: 8, top: 16 }}>
                         <CartesianGrid vertical={false} stroke={GRID} />
                         <XAxis dataKey="label" tick={AXIS} axisLine={false} tickLine={false} minTickGap={4} interval="preserveStartEnd" />
-                        <YAxis tickFormatter={moneyTick} tick={AXIS} axisLine={false} tickLine={false} width={72} />
+                        <YAxis tickFormatter={moneyTick} tick={AXIS} axisLine={false} tickLine={false} width={88} />
                         <Tooltip content={<ChartTooltip />} cursor={{ fill: 'rgba(145,33,159,0.06)' }} />
                         <Bar dataKey="revenue" name="Receita" fill={C_MAIN} radius={[4, 4, 0, 0]} maxBarSize={28} />
                       </BarChart>
@@ -342,10 +344,10 @@ export default function DashboardPage() {
                 {hasMovements || k.stock_value > 0 ? (
                   <div className="h-56" role="img" aria-label="Gráfico da evolução do valor do estoque">
                     <ResponsiveContainer>
-                      <LineChart data={data.daily} margin={{ left: 0, right: 8, top: 8 }}>
+                      <LineChart data={data.daily} margin={{ left: 0, right: 8, top: 16 }}>
                         <CartesianGrid vertical={false} stroke={GRID} />
                         <XAxis dataKey="day" tickFormatter={shortDayLabel} tick={AXIS} axisLine={false} tickLine={false} minTickGap={12} />
-                        <YAxis tickFormatter={moneyTick} tick={AXIS} axisLine={false} tickLine={false} width={72} />
+                        <YAxis tickFormatter={moneyTick} tick={AXIS} axisLine={false} tickLine={false} width={88} />
                         <Tooltip content={<ChartTooltip />} />
                         <Line type="monotone" dataKey="stock_value" name="Valor do estoque" stroke={C_MAIN} strokeWidth={2} dot={false} activeDot={{ r: 4 }} />
                       </LineChart>
