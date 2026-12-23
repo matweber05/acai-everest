@@ -306,7 +306,7 @@ export default function DashboardPage() {
                 {data.top_products.length ? (
                   <div style={{ height: Math.max(160, data.top_products.length * 40) }} role="img" aria-label="Gráfico dos produtos mais vendidos">
                     <ResponsiveContainer>
-                      <BarChart data={data.top_products} layout="vertical" margin={{ left: 0, right: 16 }}>
+                      <BarChart data={[...data.top_products].sort((a, b) => Number(b.revenue) - Number(a.revenue))} layout="vertical" margin={{ left: 0, right: 16 }}>
                         <CartesianGrid horizontal={false} stroke={GRID} />
                         <XAxis type="number" tickFormatter={moneyTick} tick={AXIS} axisLine={false} tickLine={false} />
                         <YAxis type="category" dataKey="name" tick={AXIS} width={130} axisLine={false} tickLine={false} />
