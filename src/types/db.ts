@@ -360,3 +360,26 @@ export interface Financials {
   losses: { reason: MovementReason; value: number; count: number }[];
   pricing: { product_id: string; name: string; sku: string; unit: string; category: string; sale_price: number; recipe: boolean; cost: number | null }[];
 }
+
+// ---------- leads B2B (landing page) ----------
+export type LeadStatus = 'new' | 'contacted' | 'qualified' | 'won' | 'lost';
+export interface B2BLead {
+  id: string;
+  created_at: string;
+  status: LeadStatus;
+  contact_name: string;
+  whatsapp: string;
+  email: string;
+  business_name: string;
+  cnpj: string | null;
+  segment: 'acaiteria' | 'sorveteria' | 'restaurante' | 'lanchonete' | 'mercado' | 'outro';
+  city: string;
+  state: string;
+  has_business: 'operating' | 'planning';
+  monthly_volume: 'up_to_50' | '50_to_100' | '100_to_300' | '300_to_500' | 'over_500' | 'unknown';
+  message: string | null;
+  source: string | null;
+  campaign: string | null;
+  internal_note: string | null;
+  status_changed_at: string | null;
+}

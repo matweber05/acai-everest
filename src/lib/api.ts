@@ -3,7 +3,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from './supabase';
 import type {
-  AuditLog, Category, CustomerSummary, Receivable, Dashboard, Direction, InventoryCount, InventoryCountItem, Lot, Movement, MovementReason,
+  AuditLog, B2BLead, Category, CustomerSummary, Receivable, Dashboard, Direction, InventoryCount, InventoryCountItem, Lot, Movement, MovementReason,
   Expense, Financials, Purchase, PurchaseItem, PurchaseStatus, Recipe, RecipeItem, Sale, SaleItem, SaleStatus, StockPosition, Supplier, Unit,
 } from '@/types/db';
 
@@ -261,6 +261,15 @@ export const useAuditLogs = (storeId: string, enabled: boolean) =>
     queryKey: ['audit', storeId],
     enabled,
     queryFn: () => unwrap<AuditLog[]>(supabase.from('audit_logs').select('*').eq('store_id', storeId).order('created_at', { ascending: false }).limit(200)),
+  });
+
+// ---------- leads B2B (só administradores; ver migration 018) ----------
+export const useLeads = (enabled: boolean) =>
+  useQuery({
+    queryKey: ['b2b-leads'],
+    enabled,
+    refetchInterval: 2 * 60_000,
+    queryFn: () => unwrap<B2BLead[]>(supabase.rpc('list_b2b_leads')),
   });
 
 // ---------- escrita ----------

@@ -11,3 +11,5 @@ done
 psql -q -o /dev/null -v ON_ERROR_STOP=1 -d "$DB" -f tests/01_business_rules.sql 2>&1 | sed 's/^psql:[^ ]* WARNING:  /  /'
 bash tests/02_concurrency.sh "$DB"
 psql -q -o /dev/null -v ON_ERROR_STOP=1 -d "$DB" -f tests/05_leads.sql 2>&1 | sed "s/^psql:[^ ]* WARNING:  /  /"
+
+psql -q -o /dev/null -v ON_ERROR_STOP=1 -d "$DB" -f tests/06_leads_admin.sql 2>&1 | sed "s/^psql:[^ ]* WARNING:  /  /"
