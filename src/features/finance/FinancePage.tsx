@@ -121,7 +121,7 @@ function Content({ d, period, tab, setTab, sort, setSort }: { d: Financials; per
 
       <section aria-label="Resultado do período" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat icon={<Receipt className="h-4 w-4" />} label="Receita líquida" value={formatBRL(k.revenue)}
-          hint={`${formatInt(k.sales_count)} venda(s)${k.discounts > 0 ? ` · ${formatBRL(k.discounts)} em descontos` : ''}`} />
+          hint={`${formatInt(k.sales_count)} venda(s)${k.discounts > 0 ? ` · ${formatBRL(k.discounts)} em descontos` : ''}${k.returns > 0 ? ` · ${formatBRL(k.returns)} devolvidos` : ''}`} />
         <Stat icon={<ShoppingCart className="h-4 w-4" />} label="Custo dos produtos vendidos" tone="mango" value={formatBRL(k.cogs)} hint={partialHint ?? 'CMV (custo médio)'} />
         <Stat icon={<TrendingUp className="h-4 w-4" />} label="Lucro bruto" tone={grossValue < 0 ? 'red' : 'leaf'} value={formatBRL(grossValue)} hint={partialHint ?? 'receita − custo'} />
         <Stat icon={<Percent className="h-4 w-4" />} label="Margem bruta" tone={marginTone(grossPct) === 'danger' ? 'red' : marginTone(grossPct) === 'warning' ? 'mango' : 'leaf'}

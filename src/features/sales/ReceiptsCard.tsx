@@ -19,21 +19,22 @@ export function ReceiptsCard({ sale, receipts }: { sale: Sale; receipts: SaleRec
   const { isAdmin } = useStore();
   const [adding, setAdding] = useState(false);
   const [reversing, setReversing] = useState<SaleReceipt | null>(null);
-  const open = Math.round((sale.total - sale.received_amount) * 100) / 100;
+  const net = sale.total - sale.returned_amount;
+  const open = Math.round((net - sale.received_amount) * 100) / 100;
   const confirmed = sale.status === 'confirmed';
   const reversed = new Set(receipts.map((r) => r.reverses_receipt_id));
 
   return (
     <Card>
       <CardHeader title="Recebimentos"
-        description={confirmed ? `${formatBRL(sale.received_amount)} de ${formatBRL(sale.total)}${open > 0 ? ` · faltam ${formatBRL(open)}` : ''}` : undefined} />
+        description={confirmed ? `${formatBRL(sale.received_amount)} de ${formatBRL(net)}${open > 0 ? ` · faltam ${formatBRL(open)}` : ''}` : undefined} />
       <CardBody>
         {!receipts.length ? <p className="text-sm text-ink-muted">Nenhum recebimento registrado.</p> : (
           <ul className="divide-y divide-line text-sm">
             {receipts.map((r) => (
               <li key={r.id} className="flex items-start justify-between gap-3 py-2 first:pt-0 last:pb-0">
                 <div className="min-w-0">
-                  <div className="font-medium">{formatDate(r.received_at)} · {r.reverses_receipt_id ? 'Estorno' : r.payment_method ? PAYMENT_LABEL[r.payment_method] : 'Recebimento'}</div>
+                  <div className="font-medium">{formatDate(r.received_at)} · {r.return_id ? 'Reembolso' : r.reverses_receipt_id ? 'Estorno' : r.payment_method ? PAYMENT_LABEL[r.payment_method] : 'Recebimento'}</div>
                   <div className="break-words text-[12.5px] text-ink-muted">{[r.profiles?.full_name, r.notes].filter(Boolean).join(' · ')}</div>
                 </div>
                 <div className="shrink-0 text-right">

@@ -248,6 +248,18 @@ export interface SaleReceipt {
   payment_method: PaymentMethod | null;
   notes: string | null;
   reverses_receipt_id: string | null;
+  return_id: string | null;
+  profiles?: { full_name: string | null } | null;
+}
+
+export interface SaleReturn {
+  id: string;
+  returned_at: string;
+  reason: string;
+  restocked: boolean;
+  total_amount: number;
+  refund_amount: number;
+  sale_return_items: { sale_item_id: string; quantity: number }[];
   profiles?: { full_name: string | null } | null;
 }
 
@@ -269,6 +281,8 @@ export interface Sale {
   due_date: string | null;
   paid_at: string | null;
   received_amount: number;
+  returned_amount: number;
+  returned_cost: number;
   notes: string | null;
   created_by: string | null;
   cancelled_at: string | null;
@@ -362,7 +376,7 @@ export interface FinRow { revenue: number; cogs: number; cost_complete: boolean 
 export interface Financials {
   period: { from: string; to: string; today: string };
   kpis: {
-    sales_count: number; gross_revenue: number; discounts: number; revenue: number; cogs: number;
+    sales_count: number; gross_revenue: number; discounts: number; revenue: number; returns: number; cogs: number;
     cost_complete: boolean; sales_missing_cost: number; avg_ticket: number; items_sold: number;
     losses: number; internal_use: number;
     purchases_count: number; purchases_total: number; purchases_freight: number; purchases_discounts: number;

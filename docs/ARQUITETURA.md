@@ -110,6 +110,12 @@ Cada formulário gera um `request_id` (UUID) ao abrir. As funções guardam o re
 - Se a primeira venda de um cliente for cancelada depois, as vendas já registradas mantêm o tipo que tinham.
 - Só o admin lê essas tabelas.
 
+## Devoluções
+
+`admin_register_return` (só admin) devolve parte de uma venda. A venda original não muda; `returned_amount` abate o que o cliente deve e o que passar do novo total vira reembolso (recebimento negativo). Produtos com estoque próprio podem voltar ao estoque pelo custo gravado; itens de ficha técnica não voltam. A comissão é recalculada e a diferença entra como linha de ajuste (se já foi paga, fica a compensar). Venda com devolução não pode ser cancelada.
+
+O **Financeiro** desconta as devoluções da receita e do custo no período em que ocorreram (os quadros por produto, canal e dia seguem brutos). Dashboard, Relatórios e painéis comerciais ainda mostram o valor vendido, sem descontar devoluções.
+
 ## Definições financeiras
 
 - **Receita bruta** = total das vendas confirmadas (já com descontos).

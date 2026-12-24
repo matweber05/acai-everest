@@ -82,7 +82,7 @@ export function Switch({ checked, onChange, label, description, disabled }: {
           checked ? 'bg-acai-600' : 'bg-gray-300',
         )}
       >
-        <span className={cn('absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform', checked ? 'translate-x-[22px]' : 'translate-x-0.5')} />
+        <span className={cn('absolute left-0 top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform', checked ? 'translate-x-[22px]' : 'translate-x-0.5')} />
       </button>
     </div>
   );

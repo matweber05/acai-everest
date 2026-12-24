@@ -4,7 +4,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { supabase } from './supabase';
 import type {
   AdminCommercialMetrics, AppNotification, AuditLog, B2BLead, CommercialMetrics, Category, CustomerSummary, Receivable, Dashboard, Direction, InventoryCount, InventoryCountItem, Lot, MemberRole, Movement, MovementReason, Order, OrderCheck, OrderDetail, OrderProduct, CommercialActivity, RepCustomer, RepOrder, Representative,
-  Expense, Financials, Purchase, PurchaseItem, PurchaseStatus, Recipe, RecipeItem, Sale, SaleReceipt, SaleItem, SaleStatus, StockPosition, Supplier, Unit,
+  Expense, Financials, Purchase, PurchaseItem, PurchaseStatus, Recipe, RecipeItem, Sale, SaleReceipt, SaleReturn, SaleItem, SaleStatus, StockPosition, Supplier, Unit,
 } from '@/types/db';
 
 async function unwrap<T>(p: PromiseLike<{ data: unknown; error: unknown }>): Promise<T> {
@@ -166,7 +166,8 @@ export const useSale = (id?: string) =>
       const sale = await unwrap<Sale>(supabase.from('sales').select('*, profiles:created_by(full_name), customers(code, name)').eq('id', id!).single());
       const items = await unwrap<SaleItem[]>(supabase.from('sale_items').select('*, products(name, units(code))').eq('sale_id', id!).order('sort_order'));
       const receipts = await unwrap<SaleReceipt[]>(supabase.from('sale_receipts').select('*, profiles:created_by(full_name)').eq('sale_id', id!).order('received_at').order('created_at'));
-      return { sale, items, receipts };
+      const returns = await unwrap<SaleReturn[]>(supabase.from('sale_returns').select('*, profiles:created_by(full_name), sale_return_items(sale_item_id, quantity)').eq('sale_id', id!).order('returned_at'));
+      return { sale, items, receipts, returns };
     },
   });
 

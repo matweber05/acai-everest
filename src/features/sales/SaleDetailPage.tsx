@@ -18,6 +18,7 @@ import { ConfirmDialog } from '@/components/ui/confirm';
 import { ErrorState, Spinner } from '@/components/ui/misc';
 import { Table, TBody, TD, TH, THead, TR } from '@/components/ui/table';
 import { ReceiptsCard } from './ReceiptsCard';
+import { ReturnsCard } from './ReturnsCard';
 
 export default function SaleDetailPage() {
   const { id } = useParams();
@@ -28,8 +29,8 @@ export default function SaleDetailPage() {
 
   if (isLoading) return <Spinner />;
   if (error || !data) return <Card><ErrorState error={error} onRetry={() => refetch()} /></Card>;
-  const { sale, items, receipts } = data;
-  const margin = grossMargin(sale.total, sale.cost_total, sale.cost_complete);
+  const { sale, items, receipts, returns } = data;
+  const margin = grossMargin(sale.total - sale.returned_amount, sale.cost_total - sale.returned_cost, sale.cost_complete);
 
   async function onCancel(reason: string) {
     try {
@@ -51,7 +52,7 @@ export default function SaleDetailPage() {
           </div>
         </div>
         <div className="flex gap-2">
-          {isAdmin && sale.status === 'confirmed' && <Button variant="secondary" onClick={() => setOpen(true)}><Ban className="h-4 w-4" />Cancelar venda</Button>}
+          {isAdmin && sale.status === 'confirmed' && !returns.length && <Button variant="secondary" onClick={() => setOpen(true)}><Ban className="h-4 w-4" />Cancelar venda</Button>}
         </div>
       </div>
 
@@ -81,6 +82,7 @@ export default function SaleDetailPage() {
           </CardBody>
         </Card>
         <ReceiptsCard sale={sale} receipts={receipts} />
+        <ReturnsCard sale={sale} items={items} returns={returns} />
         </div>
         <Card className="h-fit min-w-0">
           <CardHeader title="Resumo" />
@@ -89,6 +91,10 @@ export default function SaleDetailPage() {
               <div className="flex justify-between"><dt className="text-ink-muted">Subtotal</dt><dd className="tabular">{formatBRL(sale.subtotal)}</dd></div>
               <div className="flex justify-between"><dt className="text-ink-muted">Desconto</dt><dd className="tabular">{formatBRL(sale.discount)}</dd></div>
               <div className="flex justify-between border-t border-line pt-2 text-base font-bold"><dt>Total</dt><dd className="tabular">{formatBRL(sale.total)}</dd></div>
+              {sale.returned_amount > 0 && <>
+                <div className="flex justify-between"><dt className="text-ink-muted">Devolvido</dt><dd className="tabular text-red-600">-{formatBRL(sale.returned_amount)}</dd></div>
+                <div className="flex justify-between font-semibold"><dt>Total após devoluções</dt><dd className="tabular">{formatBRL(sale.total - sale.returned_amount)}</dd></div>
+              </>}
               {sale.customers && <div className="flex justify-between gap-3"><dt className="text-ink-muted">Cliente</dt><dd className="text-right"><Link to={`/clientes/${sale.customer_id}`} className="font-medium hover:text-acai-700"><span className="mr-1.5 font-mono text-[12.5px] font-bold text-acai-800">{sale.customers.code}</span>{sale.customers.name}</Link></dd></div>}
               <div className="flex justify-between"><dt className="text-ink-muted">Canal</dt><dd>{channelLabel(sale.channel)}{sale.external_ref ? ` · ${sale.external_ref}` : ''}</dd></div>
               {payoutDate(sale.channel, sale.sold_at, store.payout_rules) && sale.status === 'confirmed' && (
