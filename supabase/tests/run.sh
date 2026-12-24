@@ -10,3 +10,4 @@ for f in tests/00_supabase_shim.sql migrations/*.sql; do
 done
 psql -q -o /dev/null -v ON_ERROR_STOP=1 -d "$DB" -f tests/01_business_rules.sql 2>&1 | sed 's/^psql:[^ ]* WARNING:  /  /'
 bash tests/02_concurrency.sh "$DB"
+psql -q -o /dev/null -v ON_ERROR_STOP=1 -d "$DB" -f tests/05_leads.sql 2>&1 | sed "s/^psql:[^ ]* WARNING:  /  /"
