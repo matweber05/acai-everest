@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react';
-import { Download, Inbox, KanbanSquare, List, Mail, MapPin, MessageCircle } from 'lucide-react';
+import { Download, Inbox, KanbanSquare, List, Mail, MapPin, MessageCircle, UserCheck, UserPlus } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { useAuth } from '@/contexts/AuthContext';
-import { useLeads, useRpc } from '@/lib/api';
+import { useCustomer, useLeads, useRpc } from '@/lib/api';
 import { downloadCSV } from '@/lib/csv';
 import { errorMessage } from '@/lib/errors';
 import { formatDate, formatDateTime, formatDocument } from '@/lib/format';
@@ -16,6 +17,7 @@ import { Dialog } from '@/components/ui/dialog';
 import { Field, Select, Textarea } from '@/components/ui/form';
 import { EmptyState, ErrorState, PageHeader, SearchInput, Segmented, Spinner } from '@/components/ui/misc';
 import { Pagination, Table, TBody, TD, TH, THead, TR, usePagination } from '@/components/ui/table';
+import { ConvertLeadDialog } from './ConvertLeadDialog';
 import type { B2BLead, LeadStatus } from '@/types/db';
 
 const TONE: Record<LeadStatus, Tone> = { new: 'warning', contacted: 'info', qualified: 'acai', won: 'success', lost: 'neutral' };
@@ -32,6 +34,7 @@ export default function LeadsPage() {
   const [segment, setSegment] = useState('');
   const [uf, setUf] = useState('');
   const [open, setOpen] = useState<B2BLead | null>(null);
+  const [convert, setConvert] = useState<Conversion | null>(null);
   const [view, setViewState] = useState<'kanban' | 'list'>(() => { try { return localStorage.getItem('acai.leadsView') === 'list' ? 'list' : 'kanban'; } catch { return 'kanban'; } });
   const setView = (v: 'kanban' | 'list') => { setViewState(v); try { localStorage.setItem('acai.leadsView', v); } catch { /* sem armazenamento */ } };
 
@@ -80,7 +83,7 @@ export default function LeadsPage() {
             </Select>
           </div>
         </div>
-        {error ? <ErrorState error={error} onRetry={() => refetch()} /> : isLoading ? <Spinner /> : view === 'kanban' && data.length > 0 ? <Board rows={rows} onOpen={setOpen} /> : rows.length === 0 ? (
+        {error ? <ErrorState error={error} onRetry={() => refetch()} /> : isLoading ? <Spinner /> : view === 'kanban' && data.length > 0 ? <Board rows={rows} onOpen={setOpen} onConvert={setConvert} /> : rows.length === 0 ? (
           <EmptyState icon={<Inbox className="h-7 w-7" />} title={data.length ? 'Nenhum lead encontrado' : 'Nenhum lead recebido ainda'}
             description={data.length ? 'Ajuste os filtros para ver outros leads.' : 'Quando alguém preencher o formulário da landing page, o cadastro aparece aqui.'} />
         ) : (
@@ -107,7 +110,8 @@ export default function LeadsPage() {
           </>
         )}
       </Card>
-      {open && <LeadDialog key={open.id} lead={data.find((l) => l.id === open.id) ?? open} onClose={() => setOpen(null)} />}
+      {open && <LeadDialog key={open.id} lead={data.find((l) => l.id === open.id) ?? open} onClose={() => setOpen(null)} onConvert={(c) => { setOpen(null); setConvert(c); }} />}
+      {convert && <ConvertLeadDialog key={convert.lead.id} {...convert} onClose={() => setConvert(null)} />}
     </>
   );
 }
@@ -116,16 +120,36 @@ function Info({ label, children }: { label: string; children: React.ReactNode })
   return <div><dt className="text-[12px] font-medium text-ink-muted">{label}</dt><dd className="mt-0.5 break-words text-sm text-ink">{children || '—'}</dd></div>;
 }
 
-function LeadDialog({ lead, onClose }: { lead: B2BLead; onClose: () => void }) {
+type Conversion = { lead: B2BLead; note?: string; onSkip?: () => void };
+
+/** Atalho para o cadastro do cliente criado a partir do lead (troca de loja se preciso). */
+function CustomerLink({ id }: { id: string }) {
+  const { memberships, setStoreId } = useAuth();
+  const navigate = useNavigate();
+  const { data: c } = useCustomer(id);
+  if (!c) return <p className="text-sm text-ink-muted">Já cadastrado como cliente.</p>;
+  const loja = memberships.find((m) => m.store.id === c.store_id)?.store.name;
+  return (
+    <Button variant="secondary" size="sm" onClick={() => { setStoreId(c.store_id); navigate(`/clientes/${c.id}`); }}>
+      <UserCheck className="h-4 w-4" />Ver cliente {c.code}{loja ? ` · ${loja}` : ''}
+    </Button>
+  );
+}
+
+function LeadDialog({ lead, onClose, onConvert }: { lead: B2BLead; onClose: () => void; onConvert: (c: Conversion | null) => void }) {
   const [status, setStatus] = useState<LeadStatus>(lead.status);
   const [note, setNote] = useState(lead.internal_note ?? '');
   const save = useRpc<{ p_id: string; p_status: string; p_note: string }>('update_b2b_lead');
   const dirty = status !== lead.status || note.trim() !== (lead.internal_note ?? '');
 
-  const onSave = () => save.mutate({ p_id: lead.id, p_status: status, p_note: note }, {
-    onSuccess: () => { toast.success('Lead atualizado.'); onClose(); },
-    onError: (e) => toast.error(errorMessage(e)),
-  });
+  const persist = () => save.mutateAsync({ p_id: lead.id, p_status: status, p_note: note })
+    .then(() => { toast.success('Lead atualizado.'); onClose(); })
+    .catch((e) => toast.error(errorMessage(e)));
+  // ao passar para "Virou cliente", pede confirmação do cadastro antes de salvar
+  const onSave = () => {
+    if (status === 'won' && lead.status !== 'won' && !lead.customer_id) onConvert({ lead, note, onSkip: () => { persist(); onConvert(null); } });
+    else persist();
+  };
 
   return (
     <Dialog open onOpenChange={(o) => { if (!o) onClose(); }} size="lg" title={lead.business_name}
@@ -135,6 +159,8 @@ function LeadDialog({ lead, onClose }: { lead: B2BLead; onClose: () => void }) {
         <div className="flex flex-wrap gap-2">
           <a href={waLink(lead.whatsapp, lead.contact_name)} target="_blank" rel="noopener noreferrer"><Button variant="success" size="sm"><MessageCircle className="h-4 w-4" />Chamar no WhatsApp</Button></a>
           <a href={`mailto:${lead.email}`}><Button variant="secondary" size="sm"><Mail className="h-4 w-4" />Enviar e-mail</Button></a>
+          {lead.customer_id ? <CustomerLink id={lead.customer_id} />
+            : lead.status === 'won' && <Button variant="secondary" size="sm" onClick={() => onConvert({ lead })}><UserPlus className="h-4 w-4" />Cadastrar como cliente</Button>}
         </div>
         <dl className="grid gap-4 sm:grid-cols-2">
           <Info label="Responsável">{lead.contact_name}</Info>
@@ -171,7 +197,7 @@ function daysAgo(iso: string) {
 }
 
 /** Quadro por situação. Arraste o cartão para outra coluna (ou use "Mover para" no celular/teclado). */
-function Board({ rows, onOpen }: { rows: B2BLead[]; onOpen: (l: B2BLead) => void }) {
+function Board({ rows, onOpen, onConvert }: { rows: B2BLead[]; onOpen: (l: B2BLead) => void; onConvert: (c: Conversion | null) => void }) {
   const qc = useQueryClient();
   const move = useRpc<{ p_id: string; p_status: string; p_note: string }>('update_b2b_lead');
   const [dragId, setDragId] = useState<string | null>(null);
@@ -179,6 +205,11 @@ function Board({ rows, onOpen }: { rows: B2BLead[]; onOpen: (l: B2BLead) => void
 
   const moveTo = (lead: B2BLead, status: LeadStatus) => {
     if (lead.status === status) return;
+    if (status === 'won' && !lead.customer_id) onConvert({ lead, onSkip: () => { apply(lead, status); onConvert(null); } });
+    else apply(lead, status);
+  };
+
+  const apply = (lead: B2BLead, status: LeadStatus) => {
     const snapshot = qc.getQueryData<B2BLead[]>(['b2b-leads']);
     // atualiza na hora; se o servidor recusar, volta ao estado anterior
     qc.setQueryData<B2BLead[]>(['b2b-leads'], (old) => old?.map((l) => (l.id === lead.id ? { ...l, status, status_changed_at: new Date().toISOString() } : l)));
