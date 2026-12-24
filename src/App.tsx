@@ -7,6 +7,7 @@ import { QuickActionsProvider } from '@/contexts/QuickActions';
 import { isSupabaseConfigured } from '@/lib/supabase';
 import { isNetworkError } from '@/lib/errors';
 import { AppLayout } from '@/components/layout/AppLayout';
+import { RepLayout } from '@/features/rep/RepLayout';
 import { Spinner } from '@/components/ui/misc';
 import { LoginPage } from '@/features/auth/LoginPage';
 import { SignUpPage } from '@/features/auth/SignUpPage';
@@ -56,7 +57,17 @@ function RequireAuth({ children }: { children: ReactNode }) {
   if (!session) return <Navigate to="/entrar" replace state={{ from: location.pathname }} />;
   if (recovering) return <Navigate to="/redefinir-senha" replace />;
   if (!store) return <Navigate to="/bem-vindo" replace />;
-  return <QuickActionsProvider>{children}</QuickActionsProvider>;
+  return <>{children}</>;
+}
+
+/**
+ * O representante tem uma área separada: RepLayout não renderiza <Outlet />, então nenhuma tela
+ * interna é montada para ele, qualquer que seja o endereço digitado. O banco também bloqueia.
+ */
+function Workspace() {
+  const { role } = useAuth();
+  if (role === 'representative') return <RepLayout />;
+  return <QuickActionsProvider><AppLayout /></QuickActionsProvider>;
 }
 
 /** Rotas exclusivas de administrador (o banco também bloqueia). */
@@ -79,7 +90,7 @@ export default function App() {
               <Route path="/esqueci-senha" element={<ForgotPasswordPage />} />
               <Route path="/redefinir-senha" element={<ResetPasswordPage />} />
               <Route path="/bem-vindo" element={<OnboardingPage />} />
-              <Route element={<RequireAuth><AppLayout /></RequireAuth>}>
+              <Route element={<RequireAuth><Workspace /></RequireAuth>}>
                 <Route index element={<DashboardPage />} />
                 <Route path="estoque" element={<StockPage />} />
                 <Route path="estoque/inventario" element={<InventoryListPage />} />

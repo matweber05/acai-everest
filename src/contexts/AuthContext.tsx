@@ -41,10 +41,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     ]);
     if (error) throw error;
     setProfile(prof as Profile | null);
-    const list = ((mem ?? []) as unknown as { role: MemberRole; stores: Store }[])
-      .filter((m) => m.stores)
-      .map((m) => ({ store: m.stores, role: m.role }))
-      .sort((a, b) => a.store.name.localeCompare(b.store.name));
+    const rows = (mem ?? []) as unknown as { role: MemberRole; stores: Store | null }[];
+    const list: Membership[] = rows.flatMap((m) => (m.stores ? [{ store: m.stores, role: m.role }] : []));
+    // o representante não lê a tabela stores: os dados básicos vêm de uma função própria
+    if (rows.some((m) => m.role === 'representative')) {
+      const { data: reps, error: repError } = await supabase.rpc('my_rep_memberships');
+      if (repError) throw repError;
+      for (const r of (reps ?? []) as { store_id: string; name: string; logo_path: string | null; timezone: string }[]) {
+        list.push({ store: { id: r.store_id, name: r.name, logo_path: r.logo_path, timezone: r.timezone } as Store, role: 'representative' });
+      }
+    }
+    list.sort((a, b) => a.store.name.localeCompare(b.store.name));
     setMemberships(list);
   }, []);
 

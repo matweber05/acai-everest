@@ -34,10 +34,10 @@ select tst.throws($$select * from public.list_b2b_leads()$$, 'Apenas administrad
 select tst.throws($$select public.update_b2b_lead(tst.get('lead')::uuid, 'won', null)$$, 'Apenas administradores', 'operador não atualiza lead');
 reset role;
 
--- admin de OUTRA loja também enxerga (decisão: leads não pertencem a uma loja)
+-- admin de OUTRA loja não enxerga (migration 023)
 select tst.login('outra@loja.test');
 set role authenticated;
-select tst.ok((select count(*) from public.list_b2b_leads()) = 3, 'admin de qualquer loja vê os leads');
+select tst.ok((select count(*) from public.list_b2b_leads()) = 0, 'admin de outra loja não vê os leads');
 reset role;
 
 -- anônimo e usuário sem loja

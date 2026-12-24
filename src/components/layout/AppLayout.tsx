@@ -28,7 +28,7 @@ const NAV = [
   { to: '/configuracoes', label: 'Usuários e configurações', icon: Settings },
 ];
 
-function Greeting() {
+export function Greeting() {
   const { profile } = useAuth();
   const h = new Date().getHours();
   const saudacao = h >= 5 && h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite';
@@ -36,14 +36,14 @@ function Greeting() {
   return <div className="text-[15px] font-semibold text-ink">{saudacao}{nome ? `, ${nome}` : ''}!</div>;
 }
 
-function Brand({ compact }: { compact?: boolean }) {
+export function Brand({ compact, subtitle = 'Gestão da loja' }: { compact?: boolean; subtitle?: string }) {
   const { store } = useAuth();
   return (
     <div className="flex items-center gap-3">
       <img src="/brand/logo-mark.png" alt="Açaí Everest" className={cn('rounded-xl ring-1 ring-white/15', compact ? 'h-9 w-9' : 'h-11 w-11')} />
       <div className="min-w-0 leading-tight">
         <div className="truncate text-[15px] font-bold text-white">{store?.name ?? 'Açaí Everest'}</div>
-        <div className="text-[11.5px] font-medium uppercase tracking-wider text-acai-200">Gestão da loja</div>
+        <div className="text-[11.5px] font-medium uppercase tracking-wider text-acai-200">{subtitle}</div>
       </div>
     </div>
   );
@@ -79,7 +79,7 @@ function NavItems({ onNavigate }: { onNavigate?: () => void }) {
   );
 }
 
-function UserBox() {
+export function UserBox() {
   const { profile, role, signOut, memberships, store, setStoreId } = useAuth();
   return (
     <div className="space-y-2 border-t border-white/10 pt-3">

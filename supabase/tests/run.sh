@@ -14,3 +14,4 @@ psql -q -o /dev/null -v ON_ERROR_STOP=1 -d "$DB" -f tests/05_leads.sql 2>&1 | se
 
 psql -q -o /dev/null -v ON_ERROR_STOP=1 -d "$DB" -f tests/06_leads_admin.sql 2>&1 | sed "s/^psql:[^ ]* WARNING:  /  /"
 psql -q -o /dev/null -v ON_ERROR_STOP=1 -d "$DB" -f tests/07_leads_conversion.sql 2>&1 | sed "s/^psql:[^ ]* WARNING:  /  /"
+psql -q -o /dev/null -v ON_ERROR_STOP=1 -d "$DB" -f tests/08_representative_isolation.sql 2>&1 | sed "s/^psql:[^ ]* WARNING:  /  /"

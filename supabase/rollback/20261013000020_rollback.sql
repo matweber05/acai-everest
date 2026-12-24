@@ -1,0 +1,2 @@
+-- O Postgres não remove valor de enum. Sem a 021 em vigor, o valor 'representative' NÃO pode ser usado:
+-- rode antes o rollback da 021, que desativa os representantes.

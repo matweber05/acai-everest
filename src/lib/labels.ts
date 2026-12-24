@@ -50,7 +50,7 @@ export const isAppChannel = (c: string) => (APP_CHANNELS as readonly string[]).i
 
 export const PURCHASE_STATUS_LABEL: Record<PurchaseStatus, string> = { draft: 'Rascunho', received: 'Recebida', cancelled: 'Cancelada' };
 export const SALE_STATUS_LABEL: Record<SaleStatus, string> = { confirmed: 'Confirmada', cancelled: 'Cancelada' };
-export const ROLE_LABEL: Record<MemberRole, string> = { admin: 'Administrador(a)', operator: 'Operador(a)' };
+export const ROLE_LABEL: Record<MemberRole, string> = { admin: 'Administrador(a)', operator: 'Operador(a)', representative: 'Representante' };
 
 export const STOCK_STATUS_LABEL: Record<StockStatus, string> = {
   ok: 'Normal', low: 'Abaixo do mínimo', out: 'Sem estoque', over: 'Acima do máximo', recipe: 'Ficha técnica',

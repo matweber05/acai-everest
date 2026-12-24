@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { Database, ImagePlus, Plus, ShieldCheck, Trash2, UserPlus } from 'lucide-react';
 import { useAuth, useStore } from '@/contexts/AuthContext';
@@ -17,6 +17,7 @@ import { ConfirmDialog } from '@/components/ui/confirm';
 import { PageHeader, Spinner } from '@/components/ui/misc';
 import { Table, TBody, TD, TH, THead, TR } from '@/components/ui/table';
 import type { MemberRole } from '@/types/db';
+import { ProfileTab } from './ProfileTab';
 
 type Tab = 'loja' | 'repasses' | 'taxas' | 'alertas' | 'cadastros' | 'usuarios' | 'perfil' | 'dados';
 
@@ -338,9 +339,10 @@ function UsersTab() {
     <div className="space-y-5">
       <Card>
         <CardHeader title="Perfis de acesso" />
-        <CardBody className="grid gap-3 text-sm sm:grid-cols-2">
+        <CardBody className="grid gap-3 text-sm sm:grid-cols-3">
           <div className="rounded-xl bg-acai-50 p-3"><b className="text-acai-800">Administrador(a)</b><p className="mt-1 text-ink-muted">Acesso completo: cadastros, preços, estornos, cancelamentos, configurações e usuários.</p></div>
           <div className="rounded-xl bg-surface p-3"><b>Operador(a)</b><p className="mt-1 text-ink-muted">Registra entradas, saídas, vendas, compras e inventário; consulta estoque e relatórios. Não altera cadastros, preços nem configurações.</p></div>
+          <div className="rounded-xl bg-surface p-3"><b>Representante</b><p className="mt-1 text-ink-muted">Acesso só à área comercial. Não vê estoque, custos, vendas, financeiro nem dados de outros representantes.</p></div>
         </CardBody>
       </Card>
       {isAdmin && (
@@ -350,7 +352,7 @@ function UsersTab() {
             <form onSubmit={onInvite} className="grid gap-2 sm:grid-cols-[1fr_200px_auto]">
               <Input type="email" placeholder="email@exemplo.com" value={email} onChange={(e) => setEmail(e.target.value)} aria-label="E-mail" required />
               <Select value={role} onChange={(e) => setRole(e.target.value as MemberRole)} aria-label="Perfil">
-                <option value="operator">Operador(a)</option><option value="admin">Administrador(a)</option>
+                <option value="operator">Operador(a)</option><option value="admin">Administrador(a)</option><option value="representative">Representante</option>
               </Select>
               <Button type="submit" loading={invite.isPending}><UserPlus className="h-4 w-4" />Adicionar</Button>
             </form>
@@ -373,7 +375,7 @@ function UsersTab() {
                         {isAdmin && !me ? (
                           <Select className="h-9 w-44" value={m.role} aria-label="Perfil"
                             onChange={(e) => run(() => supabase.from('store_members').update({ role: e.target.value }).eq('store_id', storeId).eq('user_id', m.user_id).select('user_id'), 'Perfil alterado')}>
-                            <option value="operator">Operador(a)</option><option value="admin">Administrador(a)</option>
+                            <option value="operator">Operador(a)</option><option value="admin">Administrador(a)</option><option value="representative">Representante</option>
                           </Select>
                         ) : ROLE_LABEL[m.role]}
                       </TD>
@@ -402,51 +404,6 @@ function UsersTab() {
               </ul>
             </div>
           )}
-        </CardBody>
-      </Card>
-    </div>
-  );
-}
-
-function ProfileTab() {
-  const { profile, session, refresh } = useAuth();
-  const [name, setName] = useState(profile?.full_name ?? '');
-  const [pwd, setPwd] = useState({ a: '', b: '' });
-  const [busy, setBusy] = useState<'name' | 'pwd' | null>(null);
-  useEffect(() => { setName(profile?.full_name ?? ''); }, [profile]);
-
-  async function saveName() {
-    setBusy('name');
-    const { error } = await supabase.from('profiles').update({ full_name: name.trim() }).eq('id', session!.user.id);
-    setBusy(null);
-    if (error) return toast.error(errorMessage(error));
-    await refresh(); toast.success('Nome atualizado');
-  }
-  async function savePwd() {
-    if (pwd.a.length < 8) return toast.error('A senha precisa ter pelo menos 8 caracteres.');
-    if (pwd.a !== pwd.b) return toast.error('As senhas não conferem.');
-    setBusy('pwd');
-    const { error } = await supabase.auth.updateUser({ password: pwd.a });
-    setBusy(null);
-    if (error) return toast.error(errorMessage(error));
-    setPwd({ a: '', b: '' }); toast.success('Senha alterada');
-  }
-
-  return (
-    <div className="grid gap-5 lg:grid-cols-2">
-      <Card>
-        <CardHeader title="Meus dados" description={session?.user.email} />
-        <CardBody className="space-y-3">
-          <Field label="Nome">{(a) => <Input {...a} value={name} onChange={(e) => setName(e.target.value)} />}</Field>
-          <div className="flex justify-end"><Button onClick={saveName} loading={busy === 'name'} disabled={name.trim().length < 2}>Salvar</Button></div>
-        </CardBody>
-      </Card>
-      <Card>
-        <CardHeader title="Alterar senha" />
-        <CardBody className="space-y-3">
-          <Field label="Nova senha" hint="Mínimo de 8 caracteres">{(a) => <Input {...a} type="password" autoComplete="new-password" value={pwd.a} onChange={(e) => setPwd({ ...pwd, a: e.target.value })} />}</Field>
-          <Field label="Confirmar nova senha">{(a) => <Input {...a} type="password" autoComplete="new-password" value={pwd.b} onChange={(e) => setPwd({ ...pwd, b: e.target.value })} />}</Field>
-          <div className="flex justify-end"><Button onClick={savePwd} loading={busy === 'pwd'}>Alterar senha</Button></div>
         </CardBody>
       </Card>
     </div>

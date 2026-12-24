@@ -19,8 +19,9 @@ export function ConvertLeadDialog({ lead, note, onClose, onSkip }: {
   lead: B2BLead; note?: string; onClose: () => void; onSkip?: () => void;
 }) {
   const { memberships, store } = useAuth();
-  const stores = memberships.filter((m) => m.role === 'admin').map((m) => m.store);
-  const [storeId, setStoreId] = useState(store?.id ?? stores[0]?.id ?? '');
+  // o lead já pertence a uma loja: só ela pode receber o cliente
+  const stores = memberships.filter((m) => m.role === 'admin' && (!lead.store_id || m.store.id === lead.store_id)).map((m) => m.store);
+  const [storeId, setStoreId] = useState(lead.store_id ?? store?.id ?? stores[0]?.id ?? '');
   const [form, setForm] = useState({
     name: lead.business_name, trade_name: lead.business_name, document: formatDocument(lead.cnpj),
     contact_name: lead.contact_name, phone_mobile: lead.whatsapp.replace(/^(\d{2})(\d+)(\d{4})$/, '($1) $2-$3'),

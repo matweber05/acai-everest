@@ -1,5 +1,5 @@
 // Tipos que espelham o esquema do banco (supabase/migrations).
-export type MemberRole = 'admin' | 'operator';
+export type MemberRole = 'admin' | 'operator' | 'representative';
 export type ItemType = 'resale' | 'ingredient' | 'packaging' | 'consumable' | 'finished';
 export type StockMode = 'stock' | 'recipe';
 export type Direction = 'in' | 'out';
@@ -383,4 +383,9 @@ export interface B2BLead {
   internal_note: string | null;
   status_changed_at: string | null;
   customer_id: string | null;
+  store_id: string | null;
+  representative_id: string | null;
+  assigned_at: string | null;
+  assigned_by: string | null;
+  origin: 'landing' | 'admin' | 'representative';
 }

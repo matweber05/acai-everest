@@ -3,7 +3,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from './supabase';
 import type {
-  AuditLog, B2BLead, Category, CustomerSummary, Receivable, Dashboard, Direction, InventoryCount, InventoryCountItem, Lot, Movement, MovementReason,
+  AuditLog, B2BLead, Category, CustomerSummary, Receivable, Dashboard, Direction, InventoryCount, InventoryCountItem, Lot, MemberRole, Movement, MovementReason,
   Expense, Financials, Purchase, PurchaseItem, PurchaseStatus, Recipe, RecipeItem, Sale, SaleItem, SaleStatus, StockPosition, Supplier, Unit,
 } from '@/types/db';
 
@@ -244,7 +244,7 @@ export const useFinancials = (storeId: string, from: string, to: string, enabled
 export const useMembers = (storeId: string) =>
   useQuery({
     queryKey: ['members', storeId],
-    queryFn: () => unwrap<{ user_id: string; role: 'admin' | 'operator'; active: boolean; created_at: string; profiles: { full_name: string | null; email: string | null } }[]>(
+    queryFn: () => unwrap<{ user_id: string; role: MemberRole; active: boolean; created_at: string; profiles: { full_name: string | null; email: string | null } }[]>(
       supabase.from('store_members').select('user_id, role, active, created_at, profiles(full_name, email)').eq('store_id', storeId).order('created_at')),
   });
 
@@ -252,7 +252,7 @@ export const useInvites = (storeId: string, enabled: boolean) =>
   useQuery({
     queryKey: ['invites', storeId],
     enabled,
-    queryFn: () => unwrap<{ id: string; email: string; role: 'admin' | 'operator'; created_at: string }[]>(
+    queryFn: () => unwrap<{ id: string; email: string; role: MemberRole; created_at: string }[]>(
       supabase.from('store_invites').select('id, email, role, created_at').eq('store_id', storeId).is('accepted_at', null).order('created_at')),
   });
 

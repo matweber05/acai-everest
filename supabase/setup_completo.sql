@@ -3064,3 +3064,287 @@ end $$;
 
 revoke all on function public.convert_b2b_lead(uuid, uuid, jsonb, text) from public;
 grant execute on function public.convert_b2b_lead(uuid, uuid, jsonb, text) to authenticated;
+
+-- ===== Migration 020: role_representative =====
+-- =====================================================================
+-- Migration 020: perfil "representative" (representante comercial)
+-- Rollback: supabase/rollback/20261013000020_rollback.sql
+--
+-- Arquivo separado porque um valor novo de enum não pode ser usado na mesma transação em que é
+-- criado. A 021 (isolamento) precisa ser aplicada logo em seguida, antes de existir representante.
+-- =====================================================================
+alter type public.member_role add value if not exists 'representative';
+
+-- ===== Migration 021: representative_isolation =====
+-- =====================================================================
+-- Migration 021: o representante não enxerga nem opera nada da loja
+-- Rollback: supabase/rollback/20261013000021_rollback.sql
+--
+-- Até aqui "membro ativo" significava equipe interna. Todas as políticas RLS usam is_store_member()
+-- e todas as funções de operação usam _require_role(); fechando as duas, o representante fica sem
+-- acesso às tabelas, views e funções existentes. O que ele puder ver virá de funções próprias.
+--
+-- As comparações usam role::text para o setup_completo.sql rodar numa única transação.
+-- =====================================================================
+
+-- Equipe interna: administrador ou operador.
+create or replace function public.is_store_member(p_store uuid)
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.store_members
+                  where store_id = p_store and user_id = auth.uid() and active
+                    and role::text in ('admin', 'operator'))
+$$;
+
+create or replace function public._require_role(p_store uuid, p_admin_only boolean default false)
+returns public.member_role language plpgsql stable security definer set search_path = public as $$
+declare v_role public.member_role;
+begin
+  if auth.uid() is null then
+    raise exception 'Sessão expirada. Faça login novamente.' using errcode = '28000';
+  end if;
+  v_role := public.current_role_in_store(p_store);
+  if v_role is null or v_role::text not in ('admin', 'operator') then
+    raise exception 'Você não tem acesso a esta loja.' using errcode = '42501';
+  end if;
+  if p_admin_only and v_role <> 'admin' then
+    raise exception 'Apenas administradores podem realizar esta operação.' using errcode = '42501';
+  end if;
+  return v_role;
+end $$;
+
+-- O convite não pode trocar, sem querer, o perfil de quem já tem acesso para/de representante.
+create or replace function public.invite_member(p_store uuid, p_email text, p_role public.member_role)
+returns text language plpgsql security definer set search_path = public as $$
+declare v_user uuid; v_email text := lower(trim(p_email)); v_current text;
+begin
+  perform public._require_role(p_store, true);
+  if v_email !~* '^[^@\s]+@[^@\s]+\.[^@\s]+$' then raise exception 'E-mail inválido.' using errcode = '22023'; end if;
+  select id into v_user from public.profiles where lower(email) = v_email;
+  if v_user is not null then
+    select role::text into v_current from public.store_members
+     where store_id = p_store and user_id = v_user and active;
+    if v_current is distinct from p_role::text and 'representative' in (v_current, p_role::text) and v_current is not null then
+      raise exception 'Esta pessoa já tem acesso com outro perfil. Para trocar, use a lista de usuários.' using errcode = 'P0001';
+    end if;
+    insert into public.store_members(store_id, user_id, role) values (p_store, v_user, p_role)
+    on conflict (store_id, user_id) do update set role = excluded.role, active = true;
+    return 'added';
+  end if;
+  insert into public.store_invites(store_id, email, role, invited_by) values (p_store, v_email, p_role, auth.uid())
+  on conflict (store_id, lower(email)) where accepted_at is null do update set role = excluded.role;
+  perform public._audit(p_store, 'member_invited', 'store_invites', null, jsonb_build_object('email', v_email, 'role', p_role));
+  return 'invited';
+end $$;
+
+-- ===== Migration 022: representatives =====
+-- =====================================================================
+-- Migration 022: cadastro de representantes
+-- Rollback: supabase/rollback/20261013000022_rollback.sql
+--
+-- O acesso continua em store_members (perfil e ativo/inativo). Aqui ficam os dados comerciais e a
+-- chave usada por leads, clientes e pedidos. A linha é criada automaticamente quando alguém passa a
+-- ter o perfil representative (convite, cadastro ou troca de perfil). user_id é nulo enquanto o
+-- representante ainda não tem conta.
+-- =====================================================================
+create table public.representatives (
+  id uuid primary key default gen_random_uuid(),
+  store_id uuid not null references public.stores(id) on delete cascade,
+  user_id uuid references public.profiles(id) on delete set null,
+  name text not null check (length(trim(name)) between 1 and 160),
+  email text not null,
+  phone text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (id, store_id),          -- alvo das FKs compostas (garante a mesma loja)
+  unique (store_id, user_id)
+);
+create unique index representatives_store_email_uq on public.representatives(store_id, lower(email));
+create trigger representatives_updated before update on public.representatives
+  for each row execute function public.tg_set_updated_at();
+create trigger audit_representatives after insert or update or delete on public.representatives
+  for each row execute function public.tg_audit_row();
+
+alter table public.representatives enable row level security;
+create policy representatives_select on public.representatives for select to authenticated
+  using (user_id = auth.uid() or public.is_store_admin(store_id));
+revoke all on public.representatives from anon, authenticated;
+grant select on public.representatives to authenticated;   -- escrita só por funções
+
+create or replace function public.tg_store_members_representative() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare v_email text; v_name text;
+begin
+  if new.role::text <> 'representative' then return new; end if;
+  select coalesce(email, ''), coalesce(nullif(trim(full_name), ''), split_part(coalesce(email, ''), '@', 1))
+    into v_email, v_name from public.profiles where id = new.user_id;
+  update public.representatives set user_id = new.user_id
+   where store_id = new.store_id and user_id is null and lower(email) = lower(v_email);
+  insert into public.representatives(store_id, user_id, name, email)
+  values (new.store_id, new.user_id, left(coalesce(nullif(v_name, ''), 'Representante'), 160), v_email)
+  on conflict do nothing;
+  return new;
+end $$;
+revoke all on function public.tg_store_members_representative() from public, anon, authenticated;
+create trigger store_members_representative after insert or update of role on public.store_members
+  for each row execute function public.tg_store_members_representative();
+
+-- O representante não lê a tabela stores (tem taxas e regras financeiras): só o necessário para a tela.
+create or replace function public.my_rep_memberships()
+returns table (store_id uuid, name text, logo_path text, timezone text, representative_id uuid)
+language sql stable security definer set search_path = public as $$
+  select s.id, s.name, s.logo_path, s.timezone, r.id
+    from public.store_members m
+    join public.stores s on s.id = m.store_id
+    join public.representatives r on r.store_id = m.store_id and r.user_id = m.user_id
+   where m.user_id = auth.uid() and m.active and m.role::text = 'representative'
+$$;
+revoke all on function public.my_rep_memberships() from public, anon;
+grant execute on function public.my_rep_memberships() to authenticated;
+
+-- ===== Migration 023: leads_owner =====
+-- =====================================================================
+-- Migration 023: leads passam a ter loja e (opcionalmente) representante
+-- Rollback: supabase/rollback/20261013000023_rollback.sql
+--
+-- Substitui a decisão da 018 ("admin de qualquer loja vê todos"). Os leads da landing page vão para
+-- a loja marcada em stores.receives_site_leads (a primeira criada). submit_b2b_lead não muda.
+-- =====================================================================
+alter table public.stores add column receives_site_leads boolean not null default false;
+create unique index stores_one_receives_site_leads on public.stores ((true)) where receives_site_leads;
+update public.stores set receives_site_leads = true
+ where id = (select id from public.stores order by created_at, id limit 1);
+
+create or replace function public.tg_stores_first_receives_leads() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if not exists (select 1 from public.stores where receives_site_leads) then new.receives_site_leads := true; end if;
+  return new;
+end $$;
+create trigger stores_first_receives_leads before insert on public.stores
+  for each row execute function public.tg_stores_first_receives_leads();
+
+alter table public.b2b_leads
+  add column store_id uuid references public.stores(id) on delete set null,
+  add column representative_id uuid,
+  add column assigned_at timestamptz,
+  add column assigned_by uuid references public.profiles(id) on delete set null,
+  add column origin text not null default 'landing' check (origin in ('landing', 'admin', 'representative')),
+  add constraint b2b_leads_representative_fk foreign key (representative_id, store_id)
+    references public.representatives(id, store_id) on delete set null (representative_id);
+create index b2b_leads_store_idx on public.b2b_leads(store_id, created_at desc);
+create index b2b_leads_representative_idx on public.b2b_leads(representative_id) where representative_id is not null;
+
+update public.b2b_leads set store_id = (select id from public.stores where receives_site_leads);
+
+create or replace function public.tg_b2b_leads_owner() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if tg_op = 'INSERT' and new.store_id is null then
+    select id into new.store_id from public.stores where receives_site_leads;
+  end if;
+  -- sem loja não há representante (a FK composta não confere linhas com store_id nulo)
+  if new.store_id is null then new.representative_id := null; end if;
+  return new;
+end $$;
+create trigger b2b_leads_owner before insert or update on public.b2b_leads
+  for each row execute function public.tg_b2b_leads_owner();
+revoke all on function public.tg_stores_first_receives_leads(), public.tg_b2b_leads_owner() from public, anon, authenticated;
+
+-- Lead visível ao administrador da loja dele (ou a qualquer admin se ainda não houver loja).
+create or replace function public._can_admin_lead(p_store uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select case when p_store is null then public.is_any_store_admin() else public.is_store_admin(p_store) end
+$$;
+revoke all on function public._can_admin_lead(uuid) from public, anon, authenticated;
+
+create or replace function public.list_b2b_leads() returns setof public.b2b_leads
+language plpgsql stable security definer set search_path = public as $$
+begin
+  perform public._require_lead_admin();
+  return query select * from public.b2b_leads l where public._can_admin_lead(l.store_id)
+                order by l.created_at desc limit 2000;
+end $$;
+
+create or replace function public.update_b2b_lead(p_id uuid, p_status text, p_note text default null) returns void
+language plpgsql security definer set search_path = public as $$
+declare v_store uuid;
+begin
+  perform public._require_lead_admin();
+  if p_status not in ('new', 'contacted', 'qualified', 'won', 'lost') then
+    raise exception 'Situação inválida.' using errcode = '22023';
+  end if;
+  if length(coalesce(p_note, '')) > 2000 then
+    raise exception 'A observação deve ter no máximo 2000 caracteres.' using errcode = '22023';
+  end if;
+  select store_id into v_store from public.b2b_leads where id = p_id for update;
+  if not found or not public._can_admin_lead(v_store) then
+    raise exception 'Lead não encontrado.' using errcode = 'P0002';
+  end if;
+  update public.b2b_leads
+     set status = p_status,
+         internal_note = nullif(trim(coalesce(p_note, '')), ''),
+         status_changed_at = case when status is distinct from p_status then now() else status_changed_at end,
+         handled_by = auth.uid()
+   where id = p_id;
+end $$;
+
+create or replace function public.convert_b2b_lead(p_lead_id uuid, p_store_id uuid, p_customer jsonb, p_note text default null)
+returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  v_lead public.b2b_leads;
+  v_cust public.customers;
+  v_doc text := nullif(regexp_replace(coalesce(p_customer->>'document', ''), '\D', '', 'g'), '');
+  v_created boolean := false;
+begin
+  perform public._require_lead_admin();
+  perform public._require_role(p_store_id, true);
+  if length(coalesce(p_note, '')) > 2000 then
+    raise exception 'A observação deve ter no máximo 2000 caracteres.' using errcode = '22023';
+  end if;
+
+  select * into v_lead from public.b2b_leads where id = p_lead_id for update;
+  if not found or not public._can_admin_lead(v_lead.store_id) then
+    raise exception 'Lead não encontrado.' using errcode = 'P0002';
+  end if;
+  if v_lead.store_id is not null and v_lead.store_id <> p_store_id then
+    raise exception 'Este lead pertence a outra loja.' using errcode = '42501';
+  end if;
+  if v_lead.customer_id is not null then
+    raise exception 'Este lead já foi convertido em cliente.' using errcode = 'P0001';
+  end if;
+
+  if v_doc is not null then
+    select * into v_cust from public.customers where store_id = p_store_id and document = v_doc;
+  end if;
+
+  if v_cust.id is null then
+    begin
+      insert into public.customers(store_id, person_type, name, trade_name, document, contact_name, phone_mobile, email, address)
+      values (p_store_id,
+              coalesce(p_customer->>'person_type', 'pj'),
+              trim(coalesce(p_customer->>'name', '')),
+              nullif(trim(p_customer->>'trade_name'), ''),
+              v_doc,
+              nullif(trim(p_customer->>'contact_name'), ''),
+              nullif(trim(p_customer->>'phone_mobile'), ''),
+              nullif(trim(p_customer->>'email'), ''),
+              nullif(trim(p_customer->>'address'), ''))
+      returning * into v_cust;
+      v_created := true;
+    exception when check_violation then
+      raise exception 'Revise o nome, o CPF/CNPJ e o e-mail do cliente.' using errcode = '22023';
+    end;
+  end if;
+
+  update public.b2b_leads
+     set customer_id = v_cust.id,
+         store_id = p_store_id,
+         status = 'won',
+         internal_note = case when p_note is null then internal_note else nullif(trim(p_note), '') end,
+         status_changed_at = case when status is distinct from 'won' then now() else status_changed_at end,
+         handled_by = auth.uid()
+   where id = p_lead_id;
+
+  return jsonb_build_object('id', v_cust.id, 'code', v_cust.code, 'name', v_cust.name, 'created', v_created);
+end $$;

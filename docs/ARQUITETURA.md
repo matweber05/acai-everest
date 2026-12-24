@@ -19,6 +19,12 @@ Computador (navegador) ──► React + TypeScript (Vite) ──► Supabase
 
 Toda tabela de negócio tem `store_id`. `store_members(store_id, user_id, role, active)` define quem acessa o quê. As funções `is_store_member()` / `is_store_admin()` são usadas por todas as políticas. Para abrir uma 2ª unidade, um administrador chama `create_store` (o app já tem seletor de loja na barra lateral quando há mais de uma).
 
+## Perfil representante
+
+`representative` é um membro de `store_members` que **não é equipe interna**: `is_store_member()` e `_require_role()` o recusam, então ele não lê tabelas nem executa as funções da loja. O que ele puder ver deve vir de funções próprias que devolvam só as colunas permitidas. Toda função nova exposta a `authenticated` precisa ser classificada em `supabase/tests/08_representative_isolation.sql`, que falha se não for.
+
+Os dados comerciais ficam em `representatives` (criado automaticamente quando alguém recebe o perfil). Cada lead pertence a uma loja; os do site vão para a marcada em `stores.receives_site_leads`.
+
 ## Modelo de estoque
 
 | Item | Modelo | Como baixa |
