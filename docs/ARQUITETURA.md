@@ -109,6 +109,9 @@ Cada formulário gera um `request_id` (UUID) ao abrir. As funções guardam o re
 - Custo incompleto: não gera; fica em `admin_list_commission_pending` até o admin informar o custo (`admin_reprocess_commission`).
 - Se a primeira venda de um cliente for cancelada depois, as vendas já registradas mantêm o tipo que tinham.
 - Só o admin lê essas tabelas.
+- **Aprovação**: vale para todas as linhas pendentes da venda. **Cancelamento**: a venda inteira deixa de gerar comissão, inclusive parcelas futuras; não é possível se algo já foi pago.
+- **Pagamento** (`admin_create_commission_payment`): registra um pagamento já feito, limitado ao saldo aprovado; desconta primeiro os débitos e depois as linhas mais antigas, aceitando parcial. Pode ser cancelado, sem apagar.
+- Tela **Comissões** (só admin): visão geral, lançamentos com CSV, pagamentos e regras. Uma exceção por representante fixa os três percentuais: mudanças posteriores na loja não se aplicam a ele até remover a exceção.
 
 ## Devoluções
 

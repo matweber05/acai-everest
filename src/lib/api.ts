@@ -7,7 +7,7 @@ import type {
   Expense, Financials, Purchase, PurchaseItem, PurchaseStatus, Recipe, RecipeItem, Sale, SaleReceipt, SaleReturn, SaleItem, SaleStatus, StockPosition, Supplier, Unit,
 } from '@/types/db';
 
-async function unwrap<T>(p: PromiseLike<{ data: unknown; error: unknown }>): Promise<T> {
+export async function unwrap<T>(p: PromiseLike<{ data: unknown; error: unknown }>): Promise<T> {
   const { data, error } = await p;
   if (error) throw error;
   return data as T;

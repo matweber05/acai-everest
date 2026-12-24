@@ -103,6 +103,7 @@ Há também o perfil **Representante**, com área própria e sem acesso a estoqu
 | Registrar entradas, saídas, vendas, compras, inventário | ✅ | ✅ |
 | Cadastrar/editar produtos, preços, categorias, unidades, fornecedores, fichas | ✅ | ❌ |
 | Registrar recebimento de venda (inclusive parcial) | ✅ | ✅ |
+| Devoluções, comissões (percentuais, aprovação e pagamento) | ✅ | ❌ |
 | Estornar movimentação ou recebimento, cancelar venda, cancelar compra recebida | ✅ | ❌ |
 | Configurações da loja, estoque negativo, usuários, auditoria, dados demo | ✅ | ❌ |
 
