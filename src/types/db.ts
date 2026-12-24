@@ -232,10 +232,23 @@ export interface Receivable {
   sold_at: string;
   total: number;
   due_date: string;
+  received_amount: number;
+  open_amount: number;
   customer_id: string;
   customer_code: string;
   customer_name: string;
   customer_trade_name: string | null;
+}
+
+export interface SaleReceipt {
+  id: string;
+  sale_id: string;
+  amount: number;
+  received_at: string;
+  payment_method: PaymentMethod | null;
+  notes: string | null;
+  reverses_receipt_id: string | null;
+  profiles?: { full_name: string | null } | null;
 }
 
 export interface Sale {
@@ -255,6 +268,7 @@ export interface Sale {
   customer_id: string | null;
   due_date: string | null;
   paid_at: string | null;
+  received_amount: number;
   notes: string | null;
   created_by: string | null;
   cancelled_at: string | null;

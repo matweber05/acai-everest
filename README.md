@@ -102,7 +102,8 @@ Há também o perfil **Representante**, com área própria e sem acesso a estoqu
 | Consultar estoque, produtos, relatórios, dashboard | ✅ | ✅ |
 | Registrar entradas, saídas, vendas, compras, inventário | ✅ | ✅ |
 | Cadastrar/editar produtos, preços, categorias, unidades, fornecedores, fichas | ✅ | ❌ |
-| Estornar movimentação, cancelar venda, cancelar compra recebida | ✅ | ❌ |
+| Registrar recebimento de venda (inclusive parcial) | ✅ | ✅ |
+| Estornar movimentação ou recebimento, cancelar venda, cancelar compra recebida | ✅ | ❌ |
 | Configurações da loja, estoque negativo, usuários, auditoria, dados demo | ✅ | ❌ |
 
 As permissões são garantidas **no banco** (RLS + validação dentro das funções), não apenas na tela.

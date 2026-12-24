@@ -94,7 +94,11 @@ Cada formulário gera um `request_id` (UUID) ao abrir. As funções guardam o re
 
 ### Dia de pagamento e alertas
 
-`customers.payment_day` (1–31) sugere o **vencimento** (`sales.due_date`) de cada pedido do cliente, que pode ser ajustado ao lançar. Pedido confirmado com vencimento e sem `paid_at` aparece em `v_receivables` e é alertado: **atrasado**, **vence hoje** ou **nos próximos 7 dias** (card no Dashboard; contador de atrasados/hoje no menu Clientes). `mark_sale_paid` registra (ou desfaz) o recebimento; cancelar a venda tira o pedido dos recebíveis.
+`customers.payment_day` (1–31) sugere o **vencimento** (`sales.due_date`) de cada pedido do cliente, que pode ser ajustado ao lançar. Pedido confirmado com vencimento e sem `paid_at` aparece em `v_receivables` e é alertado: **atrasado**, **vence hoje** ou **nos próximos 7 dias** (card no Dashboard; contador de atrasados/hoje no menu Clientes). Cancelar a venda tira o pedido dos recebíveis.
+
+### Recebimentos
+
+`sale_receipts` é a fonte única do dinheiro recebido; `sales.received_amount` e `paid_at` são calculados por gatilho. Venda **sem vencimento** ganha um recebimento integral ao ser criada. Venda com vencimento aceita várias parcelas (`register_sale_receipt`, admin ou operador). O **estorno** (`reverse_sale_receipt`, só admin) grava uma linha negativa ligada à original, sem apagar nada; estornar uma venda à vista exige cliente e novo vencimento. Cancelar a venda estorna o que foi recebido. A receber e vencido usam o saldo (`total − received_amount`).
 
 ## Definições financeiras
 

@@ -147,7 +147,7 @@ function Content({ d, period, tab, setTab, sort, setSort }: { d: Financials; per
       </section>
 
       <section aria-label="Caixa e recebíveis" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat icon={<Banknote className="h-4 w-4" />} label="Recebido no período" tone="leaf" value={formatBRL(k.received_in_period)} hint="vendas à vista + pedidos de clientes pagos" />
+        <Stat icon={<Banknote className="h-4 w-4" />} label="Recebido no período" tone="leaf" value={formatBRL(k.received_in_period)} hint="vendas à vista + recebimentos de clientes" />
         <Stat icon={<Wallet className="h-4 w-4" />} label="A receber (em aberto)" tone="turq" value={formatBRL(k.receivable_open)}
           hint={`${formatInt(k.receivable_count)} pedido(s)${k.receivable_due_7d > 0 ? ` · ${formatBRL(k.receivable_due_7d)} vence em 7 dias` : ''}`} />
         <Stat icon={<AlertTriangle className="h-4 w-4" />} label="Vencido" tone={k.receivable_overdue > 0 ? 'red' : 'leaf'} value={formatBRL(k.receivable_overdue)} hint={k.receivable_overdue > 0 ? 'cobrar clientes em atraso' : 'nada em atraso'} />

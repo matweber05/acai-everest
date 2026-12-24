@@ -192,7 +192,7 @@ export default function NewSalePage() {
               }} />}
             </Field>
             {customerId && (
-              <Field label="Vencimento (dia do pagamento)" error={dueError ?? undefined} hint="Você será avisado quando estiver chegando. Deixe vazio se for pago na hora.">
+              <Field label="Vencimento (dia do pagamento)" error={dueError ?? undefined} hint={dueDate ? 'Você será avisado quando estiver chegando.' : 'Vazio: o valor conta como recebido agora.'}>
                 {(a) => <Input {...a} type="date" value={dueDate} onChange={(e) => { setDueDate(e.target.value); setDueTouched(true); }} />}
               </Field>
             )}

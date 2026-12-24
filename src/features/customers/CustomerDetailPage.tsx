@@ -92,7 +92,7 @@ export default function CustomerDetailPage() {
                       <TD className="whitespace-nowrap">{formatDateTime(s.sold_at)}</TD>
                       <TD className="hidden text-ink-muted sm:table-cell">{s.payment_method ? PAYMENT_LABEL[s.payment_method] : '—'}</TD>
                       <TD><Badge tone={s.status === 'confirmed' ? 'success' : 'neutral'}>{SALE_STATUS_LABEL[s.status]}</Badge></TD>
-                      <TD className="hidden md:table-cell">{s.status !== 'confirmed' || !s.due_date ? <span className="text-ink-muted">—</span> : s.paid_at ? <Badge tone="success">Recebido</Badge> : <div className="text-[12.5px]">{formatDate(s.due_date + 'T12:00:00')} <DueBadge due={s.due_date} /></div>}</TD>
+                      <TD className="hidden md:table-cell">{s.status !== 'confirmed' || !s.due_date ? <span className="text-ink-muted">—</span> : s.paid_at ? <Badge tone="success">Recebido</Badge> : <div className="text-[12.5px]">{formatDate(s.due_date + 'T12:00:00')} <DueBadge due={s.due_date} />{s.received_amount > 0 && <div className="text-ink-muted">faltam {formatBRL(s.total - s.received_amount)}</div>}</div>}</TD>
                       <TD className={`text-right font-semibold tabular ${s.status === 'cancelled' ? 'text-ink-soft line-through' : ''}`}>{formatBRL(s.total)}</TD>
                     </TR>
                   ))}

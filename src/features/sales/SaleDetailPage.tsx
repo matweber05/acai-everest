@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
-import { ArrowLeft, Ban, CheckCircle2, Undo2 } from 'lucide-react';
+import { ArrowLeft, Ban } from 'lucide-react';
 import { useStore } from '@/contexts/AuthContext';
 import { useRpc, useSale } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
@@ -17,26 +17,19 @@ import { Badge } from '@/components/ui/badge';
 import { ConfirmDialog } from '@/components/ui/confirm';
 import { ErrorState, Spinner } from '@/components/ui/misc';
 import { Table, TBody, TD, TH, THead, TR } from '@/components/ui/table';
+import { ReceiptsCard } from './ReceiptsCard';
 
 export default function SaleDetailPage() {
   const { id } = useParams();
   const { storeId, store, isAdmin } = useStore();
   const { data, isLoading, error, refetch } = useSale(id);
   const cancel = useRpc<Record<string, unknown>>('cancel_sale');
-  const markPaid = useRpc<Record<string, unknown>>('mark_sale_paid');
   const [open, setOpen] = useState(false);
 
   if (isLoading) return <Spinner />;
   if (error || !data) return <Card><ErrorState error={error} onRetry={() => refetch()} /></Card>;
-  const { sale, items } = data;
+  const { sale, items, receipts } = data;
   const margin = grossMargin(sale.total, sale.cost_total, sale.cost_complete);
-
-  async function togglePaid(paid: boolean) {
-    try {
-      await markPaid.mutateAsync({ p_store: storeId, p_sale: sale.id, p_paid: paid });
-      toast.success(paid ? 'Pagamento registrado como recebido' : 'Recebimento desfeito');
-    } catch (e) { toast.error(errorMessage(e)); }
-  }
 
   async function onCancel(reason: string) {
     try {
@@ -58,9 +51,6 @@ export default function SaleDetailPage() {
           </div>
         </div>
         <div className="flex gap-2">
-          {sale.status === 'confirmed' && sale.due_date && (sale.paid_at
-            ? <Button variant="secondary" loading={markPaid.isPending} onClick={() => togglePaid(false)}><Undo2 className="h-4 w-4" />Desfazer recebimento</Button>
-            : <Button variant="success" loading={markPaid.isPending} onClick={() => togglePaid(true)}><CheckCircle2 className="h-4 w-4" />Marcar como recebido</Button>)}
           {isAdmin && sale.status === 'confirmed' && <Button variant="secondary" onClick={() => setOpen(true)}><Ban className="h-4 w-4" />Cancelar venda</Button>}
         </div>
       </div>
@@ -70,7 +60,8 @@ export default function SaleDetailPage() {
       )}
 
       <div className="grid gap-5 lg:grid-cols-3">
-        <Card className="lg:col-span-2">
+        <div className="min-w-0 space-y-5 lg:col-span-2">
+        <Card>
           <CardHeader title="Itens" />
           <CardBody className="px-0 pb-0">
             <Table>
@@ -89,7 +80,9 @@ export default function SaleDetailPage() {
             </Table>
           </CardBody>
         </Card>
-        <Card>
+        <ReceiptsCard sale={sale} receipts={receipts} />
+        </div>
+        <Card className="h-fit min-w-0">
           <CardHeader title="Resumo" />
           <CardBody>
             <dl className="space-y-2 text-sm">
@@ -103,7 +96,7 @@ export default function SaleDetailPage() {
               )}
               {sale.due_date && sale.status === 'confirmed' && (
                 <div className="flex items-center justify-between gap-3"><dt className="text-ink-muted">Vencimento</dt>
-                  <dd className="flex items-center gap-2 font-semibold">{formatDate(sale.due_date + 'T12:00:00')}{sale.paid_at ? <Badge tone="success">Recebido em {formatDate(sale.paid_at)}</Badge> : <DueBadge due={sale.due_date} />}</dd></div>
+                  <dd className="flex flex-wrap items-center justify-end gap-2 font-semibold">{formatDate(sale.due_date + 'T12:00:00')}{sale.paid_at ? <Badge tone="success">Recebido em {formatDate(sale.paid_at)}</Badge> : <DueBadge due={sale.due_date} />}</dd></div>
               )}
               <div className="flex justify-between"><dt className="text-ink-muted">Pagamento</dt><dd>{sale.payment_method ? PAYMENT_LABEL[sale.payment_method] : '—'}</dd></div>
               <div className="flex justify-between"><dt className="text-ink-muted">Custo dos produtos</dt><dd className="tabular">{sale.cost_complete ? formatBRL(sale.cost_total) : 'incompleto'}</dd></div>

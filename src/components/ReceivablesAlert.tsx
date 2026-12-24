@@ -13,7 +13,7 @@ export function ReceivablesAlert() {
   const { data = [] } = useReceivables(storeId);
   const urgent = data.filter((r) => dueStatus(r.due_date) !== 'later');
   if (!urgent.length) return null;
-  const sum = (st: string) => urgent.filter((r) => dueStatus(r.due_date) === st).reduce((a, r) => a + Number(r.total), 0);
+  const sum = (st: string) => urgent.filter((r) => dueStatus(r.due_date) === st).reduce((a, r) => a + Number(r.open_amount), 0);
   const overdue = urgent.filter((r) => dueStatus(r.due_date) === 'overdue').length;
   const today = urgent.filter((r) => dueStatus(r.due_date) === 'today').length;
   return (
@@ -29,7 +29,7 @@ export function ReceivablesAlert() {
               <Link to={`/vendas/${r.sale_id}`} className="flex items-center justify-between gap-3 px-5 py-2 text-sm hover:bg-surface">
                 <span className="min-w-0 truncate"><span className="mr-2 font-mono text-[12.5px] font-bold text-acai-800">{r.customer_code}</span>{r.customer_trade_name || r.customer_name}
                   <span className="ml-2 text-[12px] text-ink-muted">pedido #{r.number} · {formatDate(r.due_date + 'T12:00:00')}</span></span>
-                <span className="flex shrink-0 items-center gap-2"><DueBadge due={r.due_date} /><span className="font-semibold tabular">{formatBRL(r.total)}</span></span>
+                <span className="flex shrink-0 items-center gap-2"><DueBadge due={r.due_date} /><span className="font-semibold tabular">{formatBRL(r.open_amount)}</span></span>
               </Link>
             </li>
           ))}

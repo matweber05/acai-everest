@@ -184,7 +184,7 @@ function Convert({ order }: { order: OrderDetail }) {
       <h3 className="text-sm font-semibold">Converter em venda</h3>
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Forma de pagamento">{(p) => <Select {...p} value={method} onChange={(e) => setPayment(e.target.value as PaymentMethod | '')}><option value="">Não definida</option>{Object.entries(PAYMENT_LABEL).filter(([k]) => k !== 'app').map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select>}</Field>
-        <Field label="Vencimento" hint="Opcional">{(p) => <Input {...p} type="date" min={todayISO()} value={dueDate} onChange={(e) => setDue(e.target.value)} />}</Field>
+        <Field label="Vencimento" hint={dueDate ? 'Dia combinado para o pagamento.' : 'Sem vencimento, o valor conta como recebido agora.'}>{(p) => <Input {...p} type="date" min={todayISO()} value={dueDate} onChange={(e) => setDue(e.target.value)} />}</Field>
       </div>
       <Button onClick={() => setOpen(true)} disabled={isLoading}>Converter em venda</Button>
       <ConfirmDialog open={open} onOpenChange={setOpen} title="Registrar a venda?" message={`Venda de ${formatBRL(order.total)} para ${order.customer_name}. O estoque é baixado agora.`} confirmLabel="Registrar venda" tone="primary" loading={act.busy}
