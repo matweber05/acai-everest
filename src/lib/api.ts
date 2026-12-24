@@ -3,7 +3,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from './supabase';
 import type {
-  AuditLog, B2BLead, Category, CustomerSummary, Receivable, Dashboard, Direction, InventoryCount, InventoryCountItem, Lot, MemberRole, Movement, MovementReason, CommercialActivity, RepCustomer, RepOrder, Representative,
+  AuditLog, B2BLead, Category, CustomerSummary, Receivable, Dashboard, Direction, InventoryCount, InventoryCountItem, Lot, MemberRole, Movement, MovementReason, Order, OrderCheck, OrderDetail, OrderProduct, CommercialActivity, RepCustomer, RepOrder, Representative,
   Expense, Financials, Purchase, PurchaseItem, PurchaseStatus, Recipe, RecipeItem, Sale, SaleItem, SaleStatus, StockPosition, Supplier, Unit,
 } from '@/types/db';
 
@@ -305,6 +305,35 @@ export const useRepOrders = (storeId: string, customerId: string) =>
   useQuery({
     queryKey: ['rep-orders', storeId, customerId],
     queryFn: () => unwrap<RepOrder[]>(supabase.rpc('rep_customer_orders', { p_store: storeId, p_customer: customerId })),
+  });
+
+// ---------- pedidos ----------
+export const useOrders = (scope: 'staff' | 'rep', storeId: string, enabled = true) =>
+  useQuery({
+    queryKey: ['orders', scope, storeId],
+    enabled: enabled && !!storeId,
+    refetchInterval: 2 * 60_000,
+    queryFn: () => unwrap<Order[]>(supabase.rpc(`${scope}_list_orders`, { p_store: storeId })),
+  });
+
+export const useOrder = (scope: 'staff' | 'rep', storeId: string, id: string | null) =>
+  useQuery({
+    queryKey: ['order', scope, storeId, id],
+    enabled: !!id,
+    queryFn: () => unwrap<OrderDetail>(supabase.rpc(`${scope}_get_order`, { p_store: storeId, p_order: id })),
+  });
+
+export const useOrderCheck = (storeId: string, id: string, enabled: boolean) =>
+  useQuery({
+    queryKey: ['order-check', storeId, id],
+    enabled,
+    queryFn: () => unwrap<OrderCheck>(supabase.rpc('admin_check_order', { p_store: storeId, p_order: id })),
+  });
+
+export const useRepProducts = (storeId: string) =>
+  useQuery({
+    queryKey: ['rep-products', storeId],
+    queryFn: () => unwrap<{ max_discount_pct: number; products: OrderProduct[] }>(supabase.rpc('rep_list_products', { p_store: storeId })),
   });
 
 // ---------- escrita ----------

@@ -3,11 +3,11 @@ import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import * as D from '@radix-ui/react-dialog';
 import {
   ArrowDownToLine, ArrowUpFromLine, BarChart3, Boxes, ChevronDown, LayoutDashboard, LogOut, Menu, Package, Plus,
-  ReceiptText, Settings, Inbox, Briefcase, Wallet, Landmark, ShoppingCart, Truck, Users, X, History,
+  ReceiptText, Settings, Inbox, Briefcase, ClipboardList, Wallet, Landmark, ShoppingCart, Truck, Users, X, History,
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useQuickActions } from '@/contexts/QuickActions';
-import { useLeads, useReceivables } from '@/lib/api';
+import { useLeads, useOrders, useReceivables } from '@/lib/api';
 import { dueStatus } from '@/lib/receivables';
 import { ROLE_LABEL } from '@/lib/labels';
 import { cn } from '@/lib/utils';
@@ -18,6 +18,7 @@ const NAV = [
   { to: '/produtos', label: 'Produtos e insumos', icon: Package },
   { to: '/movimentacoes', label: 'Movimentações', icon: History },
   { to: '/vendas', label: 'Vendas', icon: ReceiptText },
+  { to: '/pedidos', label: 'Pedidos', icon: ClipboardList },
   { to: '/clientes', label: 'Clientes', icon: Users },
   { to: '/leads', label: 'Leads', icon: Inbox, adminOnly: true },
   { to: '/representantes', label: 'Representantes', icon: Briefcase, adminOnly: true },
@@ -56,6 +57,8 @@ function NavItems({ onNavigate }: { onNavigate?: () => void }) {
   // alerta no menu: pagamentos de clientes atrasados ou vencendo hoje
   const { data: leads = [] } = useLeads(isAdmin);
   const newLeads = leads.filter((l) => l.status === 'new').length;
+  const { data: orders = [] } = useOrders('staff', store?.id ?? '', isAdmin);
+  const pendingOrders = orders.filter((o) => o.status === 'PENDING_APPROVAL').length;
   const dueCount = receivables.filter((r) => ['overdue', 'today'].includes(dueStatus(r.due_date))).length;
   return (
     <nav className="space-y-0.5" aria-label="Menu principal">
@@ -72,6 +75,7 @@ function NavItems({ onNavigate }: { onNavigate?: () => void }) {
         >
           <n.icon className="h-[18px] w-[18px] shrink-0" aria-hidden />
           {n.label}
+          {n.to === '/pedidos' && pendingOrders > 0 && <span className="ml-auto rounded-full bg-mango-400 px-1.5 py-0.5 text-[11px] font-bold leading-none text-acai-950" title="Aguardando aprovação">{pendingOrders}</span>}
           {n.to === '/leads' && newLeads > 0 && <span className="ml-auto rounded-full bg-mango-400 px-1.5 py-0.5 text-[11px] font-bold leading-none text-acai-950" title="Leads novos">{newLeads}</span>}
           {n.to === '/clientes' && dueCount > 0 && <span className="ml-auto rounded-full bg-red-500 px-1.5 py-0.5 text-[11px] font-bold leading-none text-white" title="Pagamentos atrasados ou vencendo hoje">{dueCount}</span>}
         </NavLink>

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { Users } from 'lucide-react';
 import { useRepCustomers, useRepOrders, useRpc } from '@/lib/api';
@@ -69,6 +70,7 @@ function CustomerDialog({ storeId, customer: c, onClose }: { storeId: string; cu
   const [form, setForm] = useState<Record<string, string>>(() => Object.fromEntries(FIELDS.map(([k]) => [k, c[k] ?? ''])));
   const save = useRpc<Record<string, unknown>>('rep_update_customer');
   const orders = useRepOrders(storeId, c.id);
+  const navigate = useNavigate();
   const onSave = () => save.mutateAsync({ p_store: storeId, p_customer: c.id, p_data: form })
     .then(() => { toast.success('Cliente atualizado'); onClose(); })
     .catch((e) => toast.error(errorMessage(e)));
@@ -76,7 +78,8 @@ function CustomerDialog({ storeId, customer: c, onClose }: { storeId: string; cu
   return (
     <Dialog open onOpenChange={(o) => { if (!o) onClose(); }} size="lg" title={c.trade_name || c.name}
       description={[`#${c.code}`, c.name, formatDocument(c.document), c.origin && `origem: ${LEAD_ORIGIN_LABEL[c.origin]}`, `cliente desde ${formatDate(c.created_at)}`].filter(Boolean).join(' · ')}
-      footer={<><Button variant="secondary" onClick={onClose}>Fechar</Button><Button onClick={onSave} loading={save.isPending}>Salvar</Button></>}>
+      footer={<><Button variant="secondary" onClick={onClose}>Fechar</Button>
+        {c.active && <Button variant="accent" onClick={() => navigate(`/pedidos?cliente=${c.id}`)}>Solicitar pedido</Button>}<Button onClick={onSave} loading={save.isPending}>Salvar</Button></>}>
       <div className="space-y-4">
         <div className="grid gap-3 sm:grid-cols-2">
           {FIELDS.map(([k, label, max]) => (

@@ -207,13 +207,16 @@ function AlertsTab() {
   const [negative, setNegative] = useState(store.allow_negative_stock);
   const [pageSize, setPageSize] = useState(String(store.display_prefs?.page_size ?? 25));
   const [confirmNeg, setConfirmNeg] = useState(false);
+  const [maxDiscount, setMaxDiscount] = useState(String(store.max_order_discount_pct ?? 0).replace('.', ','));
   const save = useWrite((v: Record<string, unknown>) => supabase.from('stores').update(v).eq('id', storeId).select('id').single());
 
   async function onSave() {
     const list = [...new Set(days.split(/[,;\s]+/).map((d) => parseInt(d, 10)).filter((d) => d > 0 && d < 366))].sort((a, b) => a - b);
     if (!list.length || list.length > 5) return toast.error('Informe de 1 a 5 prazos em dias (ex.: 7, 15, 30).');
     try {
-      await save.mutateAsync({ expiry_alert_days: list, low_stock_alerts: lowAlerts, allow_negative_stock: negative, display_prefs: { ...store.display_prefs, page_size: Number(pageSize) } });
+      const pct = parseDecimal(maxDiscount || '0');
+      if (!(pct >= 0 && pct <= 100)) return toast.error('O desconto máximo deve ficar entre 0 e 100%.');
+      await save.mutateAsync({ max_order_discount_pct: pct, expiry_alert_days: list, low_stock_alerts: lowAlerts, allow_negative_stock: negative, display_prefs: { ...store.display_prefs, page_size: Number(pageSize) } });
       await refresh();
       setDays(list.join(', '));
       toast.success('Preferências salvas');
@@ -222,7 +225,7 @@ function AlertsTab() {
 
   return (
     <Card>
-      <CardHeader title="Alertas e regras de estoque" description={isAdmin ? undefined : 'Somente administradores podem alterar.'} />
+      <CardHeader title="Alertas e regras" description={isAdmin ? undefined : 'Somente administradores podem alterar.'} />
       <CardBody className="space-y-5">
         <Field label="Alertar vencimento com antecedência de (dias)" hint="Separe por vírgula. Padrão: 7, 15, 30.">
           {(a) => <Input {...a} disabled={!isAdmin} value={days} onChange={(e) => setDays(e.target.value)} className="max-w-xs" />}
@@ -232,6 +235,9 @@ function AlertsTab() {
           <Switch disabled={!isAdmin} checked={negative} onChange={(v) => (v ? setConfirmNeg(true) : setNegative(false))}
             label="Permitir estoque negativo (exceção)" description="Por padrão, saídas maiores que o saldo são bloqueadas. Se ativar, cada saída que deixar o saldo negativo fica registrada na auditoria." />
         </div>
+        <Field label="Desconto máximo em pedidos de representantes (%)" hint="0 = representante não dá desconto.">
+          {(a) => <Input {...a} disabled={!isAdmin} inputMode="decimal" value={maxDiscount} onChange={(e) => setMaxDiscount(e.target.value)} className="max-w-[160px]" />}
+        </Field>
         <Field label="Linhas por página nas tabelas">
           {(a) => <Select {...a} disabled={!isAdmin} value={pageSize} onChange={(e) => setPageSize(e.target.value)} className="max-w-[160px]"><option>20</option><option>25</option><option>50</option></Select>}
         </Field>

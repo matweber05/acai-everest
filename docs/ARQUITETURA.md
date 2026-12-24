@@ -27,6 +27,10 @@ Os dados comerciais ficam em `representatives` (criado automaticamente quando al
 
 Funções `admin_*` exigem administrador da loja; `rep_*` exigem representante ativo e devolvem só o que é dele. `sales.representative_id` é gravado por gatilho a partir do cliente. `commercial_activities` guarda o histórico de leads e transferências e só é lida por funções.
 
+### Pedidos
+
+`orders` é uma solicitação, não uma venda. Situações: rascunho → aguardando aprovação → aprovado → em processamento → enviado → entregue (mais ajustes, rejeitado e cancelado). Só `staff_convert_order` gera venda, chamando `create_sale` na mesma transação; a repetição é protegida pela trava do pedido e por `converted_sale_id`. Cancelar a venda cancela o pedido. `order_approvals` registra cada passo.
+
 ## Modelo de estoque
 
 | Item | Modelo | Como baixa |

@@ -28,6 +28,7 @@ export interface Store {
   display_prefs: { page_size?: number };
   payout_rules: Record<string, unknown>;
   channel_fees: Record<string, number>;
+  max_order_discount_pct: number;
   created_at: string;
   updated_at: string;
 }
@@ -413,3 +414,20 @@ export interface RepCustomer {
   origin: LeadOrigin | null; orders_count: number; last_order_at: string | null;
 }
 export interface RepOrder { id: string; number: number; sold_at: string; total: number; status: SaleStatus }
+
+// ---------- pedidos (solicitações comerciais) ----------
+export type OrderStatus = 'DRAFT' | 'PENDING_APPROVAL' | 'NEEDS_REVISION' | 'APPROVED' | 'REJECTED' | 'PROCESSING' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED';
+export interface Order {
+  id: string; number: number; status: OrderStatus; customer_id: string; customer_name: string; customer_code: string; representative_name: string;
+  subtotal: number; discount: number; total: number; notes: string | null; delivery_address: string | null; commercial_terms: string | null;
+  created_at: string; submitted_at: string | null; approved_at: string | null; converted_sale_id: string | null; sale_number: number | null;
+}
+export interface OrderItem { product_id: string; name: string; unit: string; allows_decimal: boolean; quantity: number; unit_price: number; discount: number; subtotal: number }
+export interface OrderEvent { id: number; action: string; previous_status: OrderStatus | null; new_status: OrderStatus; notes: string | null; created_at: string; user_name: string | null }
+export interface OrderDetail extends Order { items: OrderItem[]; events: OrderEvent[] }
+export interface OrderProduct { id: string; name: string; unit: string; allows_decimal: boolean; sale_price: number }
+export interface OrderCheck {
+  negative_allowed: boolean; problems: string[];
+  price_changes: { name: string; order_price: number; current_price: number | null }[];
+  shortages: { name: string; unit: string; required: number; available: number }[];
+}

@@ -1,11 +1,12 @@
 import { NavLink, Navigate, useLocation } from 'react-router-dom';
-import { Briefcase, Inbox, LayoutDashboard, UserRound, Users } from 'lucide-react';
+import { Briefcase, ClipboardList, Inbox, LayoutDashboard, UserRound, Users } from 'lucide-react';
 import { Brand, Greeting, UserBox } from '@/components/layout/AppLayout';
 import { Card } from '@/components/ui/card';
 import { EmptyState, PageHeader } from '@/components/ui/misc';
 import { ProfileTab } from '@/features/settings/ProfileTab';
 import { useStore } from '@/contexts/AuthContext';
 import { RepLeadsPage } from './RepLeadsPage';
+import { RepOrdersPage } from './RepOrdersPage';
 import { RepWalletPage } from './RepWalletPage';
 import { cn } from '@/lib/utils';
 
@@ -13,10 +14,11 @@ const NAV = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard },
   { to: '/leads', label: 'Meus Leads', icon: Inbox },
   { to: '/carteira', label: 'Minha Carteira', icon: Users },
+  { to: '/pedidos', label: 'Meus Pedidos', icon: ClipboardList },
   { to: '/perfil', label: 'Perfil', icon: UserRound },
 ];
 
-/** Área do representante. Pedidos e indicadores entram nas próximas etapas. */
+/** Área do representante. Indicadores entram na próxima etapa. */
 export function RepLayout() {
   const { pathname } = useLocation();
   const { storeId } = useStore();
@@ -45,7 +47,7 @@ export function RepLayout() {
       </header>
 
       <main className="mx-auto max-w-7xl px-4 pb-28 pt-5 sm:px-6 lg:px-8 lg:pb-12 lg:pt-6">
-        {pathname === '/leads' ? <RepLeadsPage key={storeId} storeId={storeId} /> : pathname === '/carteira' ? <RepWalletPage key={storeId} storeId={storeId} /> : pathname === '/perfil' ? (
+        {pathname === '/pedidos' ? <RepOrdersPage key={storeId} storeId={storeId} /> : pathname === '/leads' ? <RepLeadsPage key={storeId} storeId={storeId} /> : pathname === '/carteira' ? <RepWalletPage key={storeId} storeId={storeId} /> : pathname === '/perfil' ? (
           <>
             <PageHeader title="Perfil" />
             <ProfileTab />
@@ -57,13 +59,13 @@ export function RepLayout() {
             <div className="mb-4"><Greeting /></div>
             <Card>
               <EmptyState icon={<Briefcase className="h-7 w-7" />} title="Bem-vindo à área comercial"
-                description="Use “Meus Leads” para prospectar e “Minha Carteira” para atender seus clientes. Pedidos e indicadores chegam em breve." />
+                description="Use “Meus Leads” para prospectar “Minha Carteira” para atender seus clientes e “Meus Pedidos” para solicitar pedidos. Indicadores chegam em breve." />
             </Card>
           </>
         )}
       </main>
 
-      <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-line bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden" aria-label="Navegação rápida">
+      <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-line bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden" aria-label="Navegação rápida">
         {NAV.map((n) => (
           <NavLink key={n.to} to={n.to} end
             className={({ isActive }) => cn('flex flex-col items-center gap-0.5 py-2 text-[11px] font-medium', isActive ? 'text-acai-700' : 'text-ink-soft')}>
