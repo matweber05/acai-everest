@@ -20,3 +20,5 @@ psql -q -o /dev/null -v ON_ERROR_STOP=1 -d "$DB" -f tests/10_orders.sql 2>&1 | s
 bash tests/11_orders_concurrency.sh "$DB"
 psql -q -o /dev/null -v ON_ERROR_STOP=1 -d "$DB" -f tests/12_dashboards_notifications.sql 2>&1 | sed "s/^psql:[^ ]* WARNING:  /  /"
 psql -q -o /dev/null -v ON_ERROR_STOP=1 -d "$DB" -f tests/13_receipts.sql 2>&1 | sed "s/^psql:[^ ]* WARNING:  /  /"
+psql -q -o /dev/null -v ON_ERROR_STOP=1 -d "$DB" -f tests/14_commissions.sql 2>&1 | sed "s/^psql:[^ ]* WARNING:  /  /"
+bash tests/15_commissions_concurrency.sh "$DB"

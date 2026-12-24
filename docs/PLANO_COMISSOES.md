@@ -30,7 +30,7 @@ A comissão é criada por gatilho no banco, na mesma transação do recebimento.
 - Comissão total da venda = `(total − custo) × percentual`.
 - Cada recebimento gera a diferença entre o acumulado devido e o já gerado. No exemplo da SPEC: R$ 39,38 + R$ 39,37 = R$ 78,75, sem sobra de centavo.
 - Venda com prejuízo gera comissão zero.
-- Item sem custo conhecido (`cost_known = false`): não gera comissão; entra numa lista de pendências do admin, com botão para reprocessar depois de corrigir o custo.
+- Item sem custo conhecido (`cost_known = false`): não gera comissão; entra numa lista de pendências do admin, que informa o custo com justificativa para calcular. A venda não é alterada.
 - Tipo (primeira compra, recompra, reativação) e percentual são fixados na venda.
 - Devolução reduz valor e custo dos itens devolvidos. Se a comissão já foi paga, vira saldo negativo, descontado no próximo pagamento.
 - Taxas de cartão/app e logística não saem da base.

@@ -100,6 +100,16 @@ Cada formulário gera um `request_id` (UUID) ao abrir. As funções guardam o re
 
 `sale_receipts` é a fonte única do dinheiro recebido; `sales.received_amount` e `paid_at` são calculados por gatilho. Venda **sem vencimento** ganha um recebimento integral ao ser criada. Venda com vencimento aceita várias parcelas (`register_sale_receipt`, admin ou operador). O **estorno** (`reverse_sale_receipt`, só admin) grava uma linha negativa ligada à original, sem apagar nada; estornar uma venda à vista exige cliente e novo vencimento. Cancelar a venda estorna o que foi recebido. A receber e vencido usam o saldo (`total − received_amount`).
 
+## Comissões
+
+- `commission_policies`: versionada, nunca editada. Padrão 15% (primeira compra), 8% (recompra), 12% (reativação após 90 dias). Exceção por representante, inclusive desligar. `admin_save_commission_policy`.
+- `sale_commission_terms`: ao criar a venda de um cliente com representante, ficam fixados representante, tipo e percentual. A classificação compara o dia da venda com o da compra anterior. Venda sem essa linha (inclusive as antigas) não gera comissão.
+- `commissions`: criada por gatilho a cada recebimento, sobre `(total − custo)` proporcional. A conta é acumulada, para as parcelas somarem o valor exato.
+- Estorno gera linha negativa. Sem pagamento ao representante, o par fica `REVERSED`; com pagamento, o negativo fica `APPROVED` para compensar.
+- Custo incompleto: não gera; fica em `admin_list_commission_pending` até o admin informar o custo (`admin_reprocess_commission`).
+- Se a primeira venda de um cliente for cancelada depois, as vendas já registradas mantêm o tipo que tinham.
+- Só o admin lê essas tabelas.
+
 ## Definições financeiras
 
 - **Receita bruta** = total das vendas confirmadas (já com descontos).
