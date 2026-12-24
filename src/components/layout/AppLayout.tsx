@@ -3,8 +3,9 @@ import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import * as D from '@radix-ui/react-dialog';
 import {
   ArrowDownToLine, ArrowUpFromLine, BarChart3, Boxes, ChevronDown, LayoutDashboard, LogOut, Menu, Package, Plus,
-  ReceiptText, Settings, Inbox, Briefcase, ClipboardList, Wallet, Landmark, ShoppingCart, Truck, Users, X, History,
+  ReceiptText, Settings, TrendingUp, Inbox, Briefcase, ClipboardList, Wallet, Landmark, ShoppingCart, Truck, Users, X, History,
 } from 'lucide-react';
+import { NotificationBell } from '@/components/NotificationBell';
 import { useAuth } from '@/contexts/AuthContext';
 import { useQuickActions } from '@/contexts/QuickActions';
 import { useLeads, useOrders, useReceivables } from '@/lib/api';
@@ -22,6 +23,7 @@ const NAV = [
   { to: '/clientes', label: 'Clientes', icon: Users },
   { to: '/leads', label: 'Leads', icon: Inbox, adminOnly: true },
   { to: '/representantes', label: 'Representantes', icon: Briefcase, adminOnly: true },
+  { to: '/comercial', label: 'Desempenho comercial', icon: TrendingUp, adminOnly: true },
   { to: '/compras', label: 'Compras', icon: ShoppingCart },
   { to: '/fornecedores', label: 'Fornecedores', icon: Truck },
   { to: '/financeiro', label: 'Financeiro', icon: Wallet, adminOnly: true },
@@ -184,15 +186,19 @@ export function AppLayout() {
       {/* Topo compacto */}
       <header className="sticky top-0 z-30 flex items-center justify-between bg-acai-900 px-4 pb-2.5 pt-[calc(0.625rem+env(safe-area-inset-top))] lg:hidden">
         <Brand compact />
-        <button onClick={() => setMenuOpen(true)} className="rounded-lg p-2 text-white hover:bg-white/10" aria-label="Abrir menu">
-          <Menu className="h-6 w-6" />
-        </button>
+        <div className="flex items-center gap-1">
+          <NotificationBell className="text-white hover:bg-white/10" />
+          <button onClick={() => setMenuOpen(true)} className="rounded-lg p-2 text-white hover:bg-white/10" aria-label="Abrir menu">
+            <Menu className="h-6 w-6" />
+          </button>
+        </div>
       </header>
 
       {/* Barra de ações no desktop */}
       <div className="sticky top-0 z-20 hidden items-center justify-between gap-2 border-b border-line bg-surface/85 px-8 py-3 backdrop-blur lg:flex">
         <Greeting />
         <div className="flex items-center gap-2">
+        <NotificationBell className="text-ink-soft hover:bg-white" />
         <button onClick={() => openMovement('in')} className="inline-flex h-9 items-center gap-2 rounded-xl bg-leaf-500 px-3.5 text-[13px] font-semibold text-white hover:bg-leaf-600">
           <ArrowDownToLine className="h-4 w-4" />Registrar entrada
         </button>

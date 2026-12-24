@@ -1,24 +1,26 @@
 import { NavLink, Navigate, useLocation } from 'react-router-dom';
-import { Briefcase, ClipboardList, Inbox, LayoutDashboard, UserRound, Users } from 'lucide-react';
+import { ClipboardList, Inbox, LayoutDashboard, TrendingUp, UserRound, Users } from 'lucide-react';
 import { Brand, Greeting, UserBox } from '@/components/layout/AppLayout';
-import { Card } from '@/components/ui/card';
-import { EmptyState, PageHeader } from '@/components/ui/misc';
+import { NotificationBell } from '@/components/NotificationBell';
+import { PageHeader } from '@/components/ui/misc';
 import { ProfileTab } from '@/features/settings/ProfileTab';
 import { useStore } from '@/contexts/AuthContext';
+import { RepDashboard, RepPerformance } from './RepDashboard';
 import { RepLeadsPage } from './RepLeadsPage';
 import { RepOrdersPage } from './RepOrdersPage';
 import { RepWalletPage } from './RepWalletPage';
 import { cn } from '@/lib/utils';
 
 const NAV = [
-  { to: '/', label: 'Dashboard', icon: LayoutDashboard },
-  { to: '/leads', label: 'Meus Leads', icon: Inbox },
-  { to: '/carteira', label: 'Minha Carteira', icon: Users },
-  { to: '/pedidos', label: 'Meus Pedidos', icon: ClipboardList },
-  { to: '/perfil', label: 'Perfil', icon: UserRound },
+  { to: '/', label: 'Dashboard', short: 'Início', icon: LayoutDashboard },
+  { to: '/leads', label: 'Meus Leads', short: 'Leads', icon: Inbox },
+  { to: '/carteira', label: 'Minha Carteira', short: 'Carteira', icon: Users },
+  { to: '/pedidos', label: 'Meus Pedidos', short: 'Pedidos', icon: ClipboardList },
+  { to: '/desempenho', label: 'Meu Desempenho', short: 'Resultados', icon: TrendingUp },
+  { to: '/perfil', label: 'Perfil', short: 'Perfil', icon: UserRound },
 ];
 
-/** Área do representante. Indicadores entram na próxima etapa. */
+/** Área do representante. */
 export function RepLayout() {
   const { pathname } = useLocation();
   const { storeId } = useStore();
@@ -43,33 +45,36 @@ export function RepLayout() {
       </aside>
 
       <header className="sticky top-0 z-30 bg-acai-900 px-4 pb-2.5 pt-[calc(0.625rem+env(safe-area-inset-top))] lg:hidden">
-        <Brand compact subtitle="Área comercial" />
+        <div className="flex items-center justify-between gap-2">
+          <Brand compact subtitle="Área comercial" />
+          <NotificationBell className="text-white hover:bg-white/10" />
+        </div>
       </header>
 
       <main className="mx-auto max-w-7xl px-4 pb-28 pt-5 sm:px-6 lg:px-8 lg:pb-12 lg:pt-6">
-        {pathname === '/pedidos' ? <RepOrdersPage key={storeId} storeId={storeId} /> : pathname === '/leads' ? <RepLeadsPage key={storeId} storeId={storeId} /> : pathname === '/carteira' ? <RepWalletPage key={storeId} storeId={storeId} /> : pathname === '/perfil' ? (
-          <>
-            <PageHeader title="Perfil" />
-            <ProfileTab />
-            {/* no celular o menu lateral não aparece: trocar de loja e sair ficam aqui */}
-            <div className="mt-5 rounded-2xl bg-acai-900 p-3 lg:hidden"><UserBox /></div>
-          </>
-        ) : (
-          <>
-            <div className="mb-4"><Greeting /></div>
-            <Card>
-              <EmptyState icon={<Briefcase className="h-7 w-7" />} title="Bem-vindo à área comercial"
-                description="Use “Meus Leads” para prospectar “Minha Carteira” para atender seus clientes e “Meus Pedidos” para solicitar pedidos. Indicadores chegam em breve." />
-            </Card>
-          </>
-        )}
+        <div className="mb-3 hidden items-center justify-between lg:flex">
+          <Greeting />
+          <NotificationBell className="text-ink-soft hover:bg-white" />
+        </div>
+        {pathname === '/pedidos' ? <RepOrdersPage key={storeId} storeId={storeId} />
+          : pathname === '/leads' ? <RepLeadsPage key={storeId} storeId={storeId} />
+          : pathname === '/carteira' ? <RepWalletPage key={storeId} storeId={storeId} />
+          : pathname === '/desempenho' ? <RepPerformance key={storeId} storeId={storeId} />
+          : pathname === '/perfil' ? (
+            <>
+              <PageHeader title="Perfil" />
+              <ProfileTab />
+              {/* no celular o menu lateral não aparece: trocar de loja e sair ficam aqui */}
+              <div className="mt-5 rounded-2xl bg-acai-900 p-3 lg:hidden"><UserBox /></div>
+            </>
+          ) : <RepDashboard key={storeId} storeId={storeId} />}
       </main>
 
-      <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-line bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden" aria-label="Navegação rápida">
+      <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-6 border-t border-line bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden" aria-label="Navegação rápida">
         {NAV.map((n) => (
           <NavLink key={n.to} to={n.to} end
-            className={({ isActive }) => cn('flex flex-col items-center gap-0.5 py-2 text-[11px] font-medium', isActive ? 'text-acai-700' : 'text-ink-soft')}>
-            <n.icon className="h-[22px] w-[22px]" />{n.label}
+            className={({ isActive }) => cn('flex flex-col items-center gap-0.5 py-2 text-[10.5px] font-medium', isActive ? 'text-acai-700' : 'text-ink-soft')}>
+            <n.icon className="h-[22px] w-[22px]" />{n.short}
           </NavLink>
         ))}
       </nav>

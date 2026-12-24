@@ -31,6 +31,10 @@ Funções `admin_*` exigem administrador da loja; `rep_*` exigem representante a
 
 `orders` é uma solicitação, não uma venda. Situações: rascunho → aguardando aprovação → aprovado → em processamento → enviado → entregue (mais ajustes, rejeitado e cancelado). Só `staff_convert_order` gera venda, chamando `create_sale` na mesma transação; a repetição é protegida pela trava do pedido e por `converted_sale_id`. Cancelar a venda cancela o pedido. `order_approvals` registra cada passo.
 
+### Indicadores e notificações
+
+`_commercial_metrics` calcula os números do representante (`rep_dashboard`, sempre o próprio) e do administrador (`admin_commercial_dashboard`). Pedidos e vendas efetivadas são somados separadamente: pedido pendente nunca é faturamento. `notifications` é preenchida por gatilhos; o RLS deixa cada pessoa ler e marcar só as suas.
+
 ## Modelo de estoque
 
 | Item | Modelo | Como baixa |

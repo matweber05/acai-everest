@@ -4508,3 +4508,211 @@ grant execute on function public.rep_list_products(uuid),
   public.admin_cancel_order(uuid, uuid, text),
   public.staff_convert_order(uuid, uuid, text, date),
   public.staff_advance_order(uuid, uuid, text) to authenticated;
+
+-- =====================================================================
+-- Migration 028: indicadores comerciais
+-- Rollback: supabase/rollback/20261013000028_rollback.sql
+--
+-- Pedidos (solicitações) e vendas efetivadas são sempre somados separadamente:
+--   orders_*  vem de public.orders (enviados; fora rascunho, e o valor exclui rejeitados e cancelados);
+--   sales_*   vem de public.sales confirmadas, com representante (inclui venda direta ao cliente da carteira).
+-- Datas no fuso de São Paulo.
+-- =====================================================================
+create or replace function public._commercial_metrics(
+  p_store uuid, p_rep uuid, p_from date, p_to date,
+  p_lead_status text, p_origin text, p_order_status text)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare v_unit text; v_res jsonb; v_tz constant text := 'America/Sao_Paulo';
+begin
+  if p_from is null or p_to is null or p_from > p_to or p_to - p_from > 1100 then
+    raise exception 'Período inválido (máximo de 3 anos).' using errcode = '22023';
+  end if;
+  v_unit := case when p_to - p_from <= 45 then 'day' else 'month' end;
+
+  with leads as (
+    select l.representative_id as rep, l.status, l.customer_id,
+           (coalesce(l.assigned_at, l.created_at) at time zone v_tz)::date as entered,
+           case when l.customer_id is not null then (coalesce(l.converted_at, l.status_changed_at, l.created_at) at time zone v_tz)::date end as converted
+      from public.b2b_leads l
+     where l.store_id = p_store and (p_rep is null or l.representative_id = p_rep)
+       and (p_lead_status is null or l.status = p_lead_status) and (p_origin is null or l.origin = p_origin)
+  ), ords as (
+    select o.representative_id as rep, o.status, o.total, o.approved_at, (o.submitted_at at time zone v_tz)::date as sent
+      from public.orders o
+     where o.store_id = p_store and o.status <> 'DRAFT' and (p_rep is null or o.representative_id = p_rep)
+       and (p_order_status is null or o.status = p_order_status)
+  ), sent as (
+    select * from ords where sent between p_from and p_to
+  ), sold as (
+    select s.representative_id as rep, s.total, (s.sold_at at time zone v_tz)::date as day
+      from public.sales s
+     where s.store_id = p_store and s.status = 'confirmed' and s.representative_id is not null
+       and (p_rep is null or s.representative_id = p_rep)
+       and (s.sold_at at time zone v_tz)::date between p_from and p_to
+  ), buckets as (
+    select d::date as bucket
+      from generate_series(date_trunc(v_unit, p_from::timestamp), p_to::timestamp, ('1 ' || v_unit)::interval) d
+  ), custs as (
+    select representative_id as rep from public.customers
+     where store_id = p_store and active and representative_id is not null and (p_rep is null or representative_id = p_rep)
+  )
+  select jsonb_build_object(
+    'unit', v_unit,
+    -- situação atual (não depende do período)
+    'now', jsonb_build_object(
+      'leads_assigned', (select count(*) from leads where rep is not null),
+      'leads_unassigned', (select count(*) from leads where rep is null and status not in ('won', 'lost')),
+      'leads_negotiating', (select count(*) from leads where rep is not null and status = 'qualified'),
+      'leads_converted', (select count(*) from leads where rep is not null and customer_id is not null),
+      'active_customers', (select count(*) from custs),
+      'pending_orders', (select count(*) from ords where status = 'PENDING_APPROVAL'),
+      'approved_orders', (select count(*) from ords where status in ('APPROVED', 'PROCESSING', 'SHIPPED', 'DELIVERED'))),
+    'period', jsonb_build_object(
+      'leads', (select count(*) from leads where rep is not null and entered between p_from and p_to),
+      'converted', (select count(*) from leads where rep is not null and converted between p_from and p_to),
+      -- dos leads que entraram no período, quantos já viraram cliente
+      'conversion_rate', (select case when count(*) = 0 then null else round(100.0 * count(customer_id) / count(*), 1) end
+                            from leads where rep is not null and entered between p_from and p_to),
+      'orders_sent', (select count(*) from sent),
+      'orders_pending', (select count(*) from sent where status = 'PENDING_APPROVAL'),
+      'orders_approved', (select count(*) from sent where status in ('APPROVED', 'PROCESSING', 'SHIPPED', 'DELIVERED')),
+      'orders_value', (select coalesce(sum(total), 0) from sent where status not in ('REJECTED', 'CANCELLED')),
+      'sales_count', (select count(*) from sold),
+      'sales_value', (select coalesce(sum(total), 0) from sold)),
+    'series', (select coalesce(jsonb_agg(jsonb_build_object('bucket', b.bucket,
+        'leads', (select count(*) from leads where rep is not null and entered between p_from and p_to and date_trunc(v_unit, entered::timestamp)::date = b.bucket),
+        'converted', (select count(*) from leads where rep is not null and converted between p_from and p_to and date_trunc(v_unit, converted::timestamp)::date = b.bucket),
+        'orders', (select count(*) from sent where date_trunc(v_unit, sent::timestamp)::date = b.bucket),
+        'orders_value', (select coalesce(sum(total), 0) from sent where status not in ('REJECTED', 'CANCELLED') and date_trunc(v_unit, sent::timestamp)::date = b.bucket),
+        'sales_value', (select coalesce(sum(total), 0) from sold where date_trunc(v_unit, day::timestamp)::date = b.bucket)
+      ) order by b.bucket), '[]'::jsonb) from buckets b),
+    'by_rep', (select coalesce(jsonb_agg(jsonb_build_object('id', r.id, 'name', r.name,
+        'active', public._rep_assignable(r.store_id, r.id) and r.user_id is not null,
+        'leads', (select count(*) from leads l where l.rep = r.id and l.entered between p_from and p_to),
+        'converted', (select count(*) from leads l where l.rep = r.id and l.converted between p_from and p_to),
+        'conversion_rate', (select case when count(*) = 0 then null else round(100.0 * count(l.customer_id) / count(*), 1) end
+                              from leads l where l.rep = r.id and l.entered between p_from and p_to),
+        'customers', (select count(*) from custs c where c.rep = r.id),
+        'orders_pending', (select count(*) from ords o where o.rep = r.id and o.status = 'PENDING_APPROVAL'),
+        'orders_approved', (select count(*) from sent o where o.rep = r.id and o.status in ('APPROVED', 'PROCESSING', 'SHIPPED', 'DELIVERED')),
+        'orders_value', (select coalesce(sum(o.total), 0) from sent o where o.rep = r.id and o.status not in ('REJECTED', 'CANCELLED')),
+        'sales_count', (select count(*) from sold s where s.rep = r.id),
+        'sales_value', (select coalesce(sum(s.total), 0) from sold s where s.rep = r.id)
+      ) order by r.name), '[]'::jsonb)
+      from public.representatives r where r.store_id = p_store and (p_rep is null or r.id = p_rep))
+  ) into v_res;
+  return v_res;
+end $$;
+revoke all on function public._commercial_metrics(uuid, uuid, date, date, text, text, text) from public, anon, authenticated;
+
+create or replace function public.admin_commercial_dashboard(
+  p_store uuid, p_from date, p_to date, p_representative uuid default null,
+  p_lead_status text default null, p_origin text default null, p_order_status text default null)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare v jsonb;
+begin
+  perform public._require_role(p_store, true);
+  v := public._commercial_metrics(p_store, p_representative, p_from, p_to, p_lead_status, p_origin, p_order_status);
+  return v || jsonb_build_object('active_representatives',
+    (select count(*) from jsonb_array_elements(v->'by_rep') x where (x->>'active')::boolean));
+end $$;
+
+-- O representante só recebe os próprios números: o id vem do login, nunca do navegador.
+create or replace function public.rep_dashboard(p_store uuid, p_from date, p_to date)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare v_rep uuid := public._rep_id(p_store);
+begin
+  return public._commercial_metrics(p_store, v_rep, p_from, p_to, null, null, null) - 'by_rep';
+end $$;
+
+revoke all on function public.admin_commercial_dashboard(uuid, date, date, uuid, text, text, text),
+  public.rep_dashboard(uuid, date, date) from public, anon;
+grant execute on function public.admin_commercial_dashboard(uuid, date, date, uuid, text, text, text),
+  public.rep_dashboard(uuid, date, date) to authenticated;
+
+-- =====================================================================
+-- Migration 029: notificações internas
+-- Rollback: supabase/rollback/20261013000029_rollback.sql
+-- Cada pessoa lê só as próprias, enquanto for membro ativo da loja, e só pode marcar como lidas.
+-- São criadas pelo banco (gatilhos); quem fez a ação não é avisado dela.
+-- =====================================================================
+create table public.notifications (
+  id bigint generated always as identity primary key,
+  store_id uuid not null references public.stores(id) on delete cascade,
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  kind text not null,
+  title text not null,
+  body text,
+  link text,
+  created_at timestamptz not null default now(),
+  read_at timestamptz
+);
+create index notifications_user_idx on public.notifications(user_id, store_id, id desc);
+alter table public.notifications enable row level security;
+revoke all on public.notifications from anon, authenticated;
+grant select on public.notifications to authenticated;
+grant update (read_at) on public.notifications to authenticated;
+
+create policy notifications_read on public.notifications for select to authenticated
+  using (user_id = auth.uid() and exists (select 1 from public.store_members m
+          where m.store_id = notifications.store_id and m.user_id = auth.uid() and m.active));
+create policy notifications_mark on public.notifications for update to authenticated
+  using (user_id = auth.uid()) with check (user_id = auth.uid());
+
+-- Avisa uma pessoa, se for membro ativo da loja e não for quem fez a ação.
+create or replace function public._notify(p_store uuid, p_user uuid, p_kind text, p_title text, p_body text, p_link text)
+returns void language sql security definer set search_path = public as $$
+  insert into public.notifications(store_id, user_id, kind, title, body, link)
+  select p_store, p_user, p_kind, p_title, left(p_body, 400), p_link
+   where p_user is distinct from auth.uid()
+     and exists (select 1 from public.store_members m where m.store_id = p_store and m.user_id = p_user and m.active)
+$$;
+
+create or replace function public.tg_order_notify() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare v record;
+begin
+  select o.number, o.store_id, r.user_id as rep_user, r.name as rep_name, coalesce(c.trade_name, c.name) as customer into v
+    from public.orders o join public.representatives r on r.id = o.representative_id
+    join public.customers c on c.id = o.customer_id where o.id = new.order_id;
+
+  if new.action = 'submitted' then
+    perform public._notify(v.store_id, m.user_id, 'order_submitted', 'Pedido #' || v.number || ' para aprovar',
+              v.rep_name || ' · ' || v.customer, '/pedidos?pedido=' || new.order_id)
+       from public.store_members m where m.store_id = v.store_id and m.active and m.role::text = 'admin';
+  elsif new.action in ('approved', 'rejected', 'revision_requested', 'converted', 'shipped', 'delivered', 'cancelled') then
+    perform public._notify(v.store_id, v.rep_user, 'order_' || new.action,
+      'Pedido #' || v.number || ' ' || case new.action
+        when 'approved' then 'aprovado' when 'rejected' then 'rejeitado' when 'revision_requested' then 'precisa de ajustes'
+        when 'converted' then 'em processamento' when 'shipped' then 'enviado' when 'delivered' then 'entregue' else 'cancelado' end,
+      v.customer || coalesce(' — ' || new.notes, ''), '/pedidos?pedido=' || new.order_id);
+  end if;
+  return new;
+end $$;
+create trigger order_approvals_notify after insert on public.order_approvals
+  for each row execute function public.tg_order_notify();
+
+create or replace function public.tg_lead_notify() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare v_old uuid;
+begin
+  if tg_op = 'UPDATE' then
+    if new.representative_id is not distinct from old.representative_id then return new; end if;
+    v_old := old.representative_id;
+  end if;
+  if new.store_id is null then return new; end if;
+  if v_old is not null then
+    perform public._notify(new.store_id, (select user_id from public.representatives where id = v_old),
+      'lead_transferred', 'Lead transferido', new.business_name || ' saiu da sua lista', '/leads');
+  end if;
+  if new.representative_id is not null then
+    perform public._notify(new.store_id, (select user_id from public.representatives where id = new.representative_id),
+      'lead_assigned', 'Novo lead para você', new.business_name || ' · ' || new.contact_name, '/leads');
+  end if;
+  return new;
+end $$;
+create trigger b2b_leads_notify after insert or update of representative_id on public.b2b_leads
+  for each row execute function public.tg_lead_notify();
+
+revoke all on function public._notify(uuid, uuid, text, text, text, text), public.tg_order_notify(), public.tg_lead_notify()
+  from public, anon, authenticated;

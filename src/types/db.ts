@@ -431,3 +431,22 @@ export interface OrderCheck {
   price_changes: { name: string; order_price: number; current_price: number | null }[];
   shortages: { name: string; unit: string; required: number; available: number }[];
 }
+
+// ---------- indicadores e notificações ----------
+export interface CommercialNow {
+  leads_assigned: number; leads_unassigned: number; leads_negotiating: number; leads_converted: number;
+  active_customers: number; pending_orders: number; approved_orders: number;
+}
+export interface CommercialPeriod {
+  leads: number; converted: number; conversion_rate: number | null;
+  orders_sent: number; orders_pending: number; orders_approved: number; orders_value: number;
+  sales_count: number; sales_value: number;
+}
+export interface CommercialPoint { bucket: string; leads: number; converted: number; orders: number; orders_value: number; sales_value: number }
+export interface CommercialRep {
+  id: string; name: string; active: boolean; leads: number; converted: number; conversion_rate: number | null; customers: number;
+  orders_pending: number; orders_approved: number; orders_value: number; sales_count: number; sales_value: number;
+}
+export interface CommercialMetrics { unit: 'day' | 'month'; now: CommercialNow; period: CommercialPeriod; series: CommercialPoint[] }
+export interface AdminCommercialMetrics extends CommercialMetrics { active_representatives: number; by_rep: CommercialRep[] }
+export interface AppNotification { id: number; kind: string; title: string; body: string | null; link: string | null; created_at: string; read_at: string | null }

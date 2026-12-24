@@ -18,3 +18,4 @@ psql -q -o /dev/null -v ON_ERROR_STOP=1 -d "$DB" -f tests/08_representative_isol
 psql -q -o /dev/null -v ON_ERROR_STOP=1 -d "$DB" -f tests/09_leads_wallet.sql 2>&1 | sed "s/^psql:[^ ]* WARNING:  /  /"
 psql -q -o /dev/null -v ON_ERROR_STOP=1 -d "$DB" -f tests/10_orders.sql 2>&1 | sed "s/^psql:[^ ]* WARNING:  /  /"
 bash tests/11_orders_concurrency.sh "$DB"
+psql -q -o /dev/null -v ON_ERROR_STOP=1 -d "$DB" -f tests/12_dashboards_notifications.sql 2>&1 | sed "s/^psql:[^ ]* WARNING:  /  /"

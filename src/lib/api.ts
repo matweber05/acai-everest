@@ -3,7 +3,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from './supabase';
 import type {
-  AuditLog, B2BLead, Category, CustomerSummary, Receivable, Dashboard, Direction, InventoryCount, InventoryCountItem, Lot, MemberRole, Movement, MovementReason, Order, OrderCheck, OrderDetail, OrderProduct, CommercialActivity, RepCustomer, RepOrder, Representative,
+  AdminCommercialMetrics, AppNotification, AuditLog, B2BLead, CommercialMetrics, Category, CustomerSummary, Receivable, Dashboard, Direction, InventoryCount, InventoryCountItem, Lot, MemberRole, Movement, MovementReason, Order, OrderCheck, OrderDetail, OrderProduct, CommercialActivity, RepCustomer, RepOrder, Representative,
   Expense, Financials, Purchase, PurchaseItem, PurchaseStatus, Recipe, RecipeItem, Sale, SaleItem, SaleStatus, StockPosition, Supplier, Unit,
 } from '@/types/db';
 
@@ -335,6 +335,42 @@ export const useRepProducts = (storeId: string) =>
     queryKey: ['rep-products', storeId],
     queryFn: () => unwrap<{ max_discount_pct: number; products: OrderProduct[] }>(supabase.rpc('rep_list_products', { p_store: storeId })),
   });
+
+// ---------- indicadores e notificações ----------
+export const useCommercialDashboard = (storeId: string, filters: Record<string, string | null>) =>
+  useQuery({
+    queryKey: ['commercial', storeId, filters],
+    placeholderData: keepPreviousData,
+    queryFn: () => unwrap<AdminCommercialMetrics>(supabase.rpc('admin_commercial_dashboard', { p_store: storeId, ...filters })),
+  });
+
+export const useRepDashboard = (storeId: string, from: string, to: string) =>
+  useQuery({
+    queryKey: ['rep-dashboard', storeId, from, to],
+    placeholderData: keepPreviousData,
+    queryFn: () => unwrap<CommercialMetrics>(supabase.rpc('rep_dashboard', { p_store: storeId, p_from: from, p_to: to })),
+  });
+
+/** As 30 mais recentes; o RLS devolve só as do usuário. */
+export const useNotifications = (storeId: string) =>
+  useQuery({
+    queryKey: ['notifications', storeId],
+    enabled: !!storeId,
+    refetchInterval: 60_000,
+    queryFn: () => unwrap<AppNotification[]>(supabase.from('notifications').select('*').eq('store_id', storeId).order('id', { ascending: false }).limit(30)),
+  });
+
+export function useMarkNotifications(storeId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    /** sem id, marca todas */
+    mutationFn: (id?: number) => {
+      const q = supabase.from('notifications').update({ read_at: new Date().toISOString() }).eq('store_id', storeId).is('read_at', null);
+      return unwrap(id == null ? q : q.eq('id', id));
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['notifications', storeId] }),
+  });
+}
 
 // ---------- escrita ----------
 /** Chama uma função RPC do banco e atualiza todas as telas em caso de sucesso. */

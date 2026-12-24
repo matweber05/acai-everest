@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { ClipboardList } from 'lucide-react';
 import { useStore } from '@/contexts/AuthContext';
@@ -24,7 +24,9 @@ export default function OrdersPage() {
   const { data = [], isLoading, error, refetch } = useOrders('staff', storeId);
   const [status, setStatus] = useState<'' | OrderStatus>(isAdmin ? 'PENDING_APPROVAL' : 'APPROVED');
   const [q, setQ] = useState('');
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [params, setParams] = useSearchParams();
+  const openId = params.get('pedido');
+  const setOpenId = (id: string | null) => setParams(id ? { pedido: id } : {}, { replace: true });
   const t = q.trim().toLowerCase();
   const rows = data.filter((o) => (!status || o.status === status)
     && (!t || `${o.number} ${o.customer_name} ${o.customer_code} ${o.representative_name}`.toLowerCase().includes(t)));

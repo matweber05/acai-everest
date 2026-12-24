@@ -30,6 +30,7 @@ const PurchasesPage = lazy(() => import('@/features/purchases/PurchasesPage'));
 const PurchaseFormPage = lazy(() => import('@/features/purchases/PurchaseFormPage'));
 const PurchaseDetailPage = lazy(() => import('@/features/purchases/PurchaseDetailPage'));
 const LeadsPage = lazy(() => import('@/features/leads/LeadsPage'));
+const CommercialPage = lazy(() => import('@/features/commercial/CommercialPage'));
 const OrdersPage = lazy(() => import('@/features/orders/OrdersPage'));
 const RepresentativesPage = lazy(() => import('@/features/representatives/RepresentativesPage'));
 const CustomersPage = lazy(() => import('@/features/customers/CustomersPage'));
@@ -109,6 +110,7 @@ export default function App() {
                 <Route path="compras/:id" element={<PurchaseDetailPage />} />
                 <Route path="leads" element={<LeadsPage />} />
                 <Route path="pedidos" element={<OrdersPage />} />
+                <Route path="comercial" element={<AdminOnly><CommercialPage /></AdminOnly>} />
                 <Route path="representantes" element={<AdminOnly><RepresentativesPage /></AdminOnly>} />
                 <Route path="clientes" element={<CustomersPage />} />
                 <Route path="clientes/:id" element={<CustomerDetailPage />} />

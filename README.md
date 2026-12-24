@@ -95,7 +95,7 @@ npm run test:db    # testes do banco (precisa de PostgreSQL local — ver seçã
 
 ### Perfis
 
-Há também o perfil **Representante**, com área própria e sem acesso a estoque, custos, vendas ou financeiro. Já cuida dos próprios leads e da carteira de clientes (cadastrados e distribuídos pelo administrador em **Representantes** e **Leads**); solicita pedidos, que o administrador aprova em **Pedidos** e só então viram venda. Os indicadores ainda não estão disponíveis.
+Há também o perfil **Representante**, com área própria e sem acesso a estoque, custos, vendas ou financeiro. Já cuida dos próprios leads e da carteira de clientes (cadastrados e distribuídos pelo administrador em **Representantes** e **Leads**); solicita pedidos, que o administrador aprova em **Pedidos** e só então viram venda. O representante acompanha os números no **Dashboard** e em **Meu Desempenho**, o administrador em **Desempenho comercial**, e o sino avisa sobre leads e pedidos.
 
 | Ação | Admin | Operador |
 |---|:-:|:-:|

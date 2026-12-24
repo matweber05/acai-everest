@@ -22,7 +22,8 @@ export function RepOrdersPage({ storeId }: { storeId: string }) {
   const { data = [], isLoading, error, refetch } = useOrders('rep', storeId);
   const [params, setParams] = useSearchParams();
   const [status, setStatus] = useState<'' | OrderStatus>('');
-  const [openId, setOpenId] = useState<string | null>(null);
+  const openId = params.get('pedido');
+  const setOpenId = (id: string | null) => setParams(id ? { pedido: id } : {}, { replace: true });
   const [creating, setCreating] = useState(false);
   const preset = params.get('cliente') ?? '';
   const closeForm = () => { setCreating(false); if (preset) setParams({}, { replace: true }); };
