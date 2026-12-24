@@ -20,8 +20,8 @@ for i in $(seq 1 10); do
         jsonb_build_array(jsonb_build_object('product_id', tst.get('ultimo'), 'quantity', 1))));" >"$TMP/sale$i" 2>&1; echo $? >"$TMP/sale$i.rc" ) &
 done
 wait
-OK=$(grep -l '^0$' "$TMP"/sale*.rc | wc -l)
-INSUF=$(grep -l 'Estoque insuficiente' "$TMP"/sale? "$TMP"/sale?? 2>/dev/null | wc -l)
+OK=$(grep -l '^0$' "$TMP"/sale*.rc | wc -l | tr -d ' ')
+INSUF=$(grep -l 'Estoque insuficiente' "$TMP"/sale? "$TMP"/sale?? 2>/dev/null | wc -l | tr -d ' ')
 BAL=$($Q -c "select quantity from public.stock_balances where product_id = tst.get('ultimo')::uuid")
 if [[ "$OK" == "1" && "$INSUF" == "9" && "$BAL" == "0.000" ]]; then
   echo "  ok - 10 vendas simultâneas do último item: 1 aprovada, 9 bloqueadas, saldo final 0"
@@ -33,7 +33,7 @@ for i in $(seq 1 5); do
   ( $Q -c "$LOGIN select public.receive_purchase(tst.get('store')::uuid, tst.get('pur2')::uuid);" >"$TMP/rec$i" 2>&1; echo $? >"$TMP/rec$i.rc" ) &
 done
 wait
-OK=$(grep -l '^0$' "$TMP"/rec*.rc | wc -l)
+OK=$(grep -l '^0$' "$TMP"/rec*.rc | wc -l | tr -d ' ')
 BAL=$($Q -c "select quantity from public.stock_balances where product_id = tst.get('ultimo')::uuid")
 if [[ "$OK" == "1" && "$BAL" == "5.000" ]]; then
   echo "  ok - 5 recebimentos simultâneos da mesma compra: só 1 gerou entrada (saldo 5)"
