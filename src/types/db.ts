@@ -382,4 +382,5 @@ export interface B2BLead {
   campaign: string | null;
   internal_note: string | null;
   status_changed_at: string | null;
+  customer_id: string | null;
 }
