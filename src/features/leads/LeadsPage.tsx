@@ -88,7 +88,7 @@ export default function LeadsPage() {
               <option value="">Todos os estados</option>
               {ufs.map((u) => <option key={u} value={u}>{u}</option>)}
             </Select>
-            <Select className="sm:w-52" value={rep} onChange={(e) => setParams(e.target.value ? { rep: e.target.value } : {}, { replace: true })} aria-label="Representante">
+            <Select className="sm:w-60" value={rep} onChange={(e) => setParams(e.target.value ? { rep: e.target.value } : {}, { replace: true })} aria-label="Representante">
               <option value="">Todos os representantes</option><option value="none">Sem responsável</option>
               {reps.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
             </Select>
@@ -280,10 +280,10 @@ function Board({ rows, repName, onOpen, onConvert }: { rows: B2BLead[]; repName:
                     </span>
                     {l.internal_note && <span className="mt-2 block line-clamp-2 rounded-lg bg-surface px-2 py-1 text-[12px] text-ink-muted">{l.internal_note}</span>}
                   </button>
-                  <div className="mt-2 flex items-center gap-2 border-t border-line pt-2">
+                  <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-line pt-2">
                     <a href={waLink(l)} target="_blank" rel="noopener noreferrer" aria-label={`WhatsApp de ${l.contact_name}`}
                       className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-leaf-100 text-leaf-700 hover:bg-leaf-300"><MessageCircle className="h-4 w-4" /></a>
-                    <Select aria-label={`Mover ${l.business_name} para`} className="h-7 !rounded-lg !py-0 !pl-2 !pr-7 text-[12px] [background-position:right_0.4rem_center]" value={l.status} onChange={(e) => moveTo(l, e.target.value as LeadStatus)}>
+                    <Select aria-label={`Mover ${l.business_name} para`} className="h-7 min-w-0 basis-full !rounded-lg !py-0 !pl-2 !pr-7 text-[12px] [background-position:right_0.4rem_center]" value={l.status} onChange={(e) => moveTo(l, e.target.value as LeadStatus)}>
                       {STATUSES.map((x) => <option key={x} value={x}>{LEAD_STATUS_LABEL[x]}</option>)}
                     </Select>
                   </div>

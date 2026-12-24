@@ -6,6 +6,8 @@ import { Button } from '@/components/ui/button';
 import { Field, Input, Select, Textarea } from '@/components/ui/form';
 import type { OrderDetail, OrderProduct } from '@/types/db';
 
+const CAPTION = 'mb-1 block text-[12px] text-ink-muted';
+
 export interface OrderDraft {
   lines: { product_id: string; qty: string; price: string }[];
   discount: string; commercial_terms: string; delivery_address: string; notes: string;
@@ -52,13 +54,22 @@ export function OrderForm({ value, onChange, products, editablePrice = false, ma
       <ul className="space-y-2">
         {lines.map((l, i) => (
           <li key={i} className="rounded-xl border border-line p-3">
-            <div className="grid gap-2 sm:grid-cols-[1fr_90px_110px_auto]">
-              <Select aria-label="Produto" value={l.product_id} onChange={(e) => { const p = products.find((x) => x.id === e.target.value); patch(i, { product_id: e.target.value, price: p ? numToInput(p.sale_price, 2) : '' }); }}>
-                <option value="">Escolha o produto</option>
-                {products.map((p) => <option key={p.id} value={p.id}>{p.name} ({p.unit})</option>)}
-              </Select>
-              <Input aria-label="Quantidade" inputMode="decimal" value={value.lines[i].qty} onChange={(e) => patch(i, { qty: e.target.value })} />
-              <Input aria-label="Preço unitário" inputMode="decimal" disabled={!editablePrice} value={editablePrice ? value.lines[i].price : l.product ? numToInput(l.product.sale_price, 2) : ''} onChange={(e) => patch(i, { price: e.target.value })} />
+            <div className="grid grid-cols-[1fr_1fr_auto] items-end gap-2 sm:grid-cols-[1fr_90px_110px_auto]">
+              <label className="col-span-3 sm:col-span-1">
+                <span className={CAPTION}>Produto</span>
+                <Select value={l.product_id} onChange={(e) => { const p = products.find((x) => x.id === e.target.value); patch(i, { product_id: e.target.value, price: p ? numToInput(p.sale_price, 2) : '' }); }}>
+                  <option value="">Escolha o produto</option>
+                  {products.map((p) => <option key={p.id} value={p.id}>{p.name} ({p.unit})</option>)}
+                </Select>
+              </label>
+              <label>
+                <span className={CAPTION}>Quantidade</span>
+                <Input inputMode="decimal" value={value.lines[i].qty} onChange={(e) => patch(i, { qty: e.target.value })} />
+              </label>
+              <label>
+                <span className={CAPTION}>Preço (R$)</span>
+                <Input inputMode="decimal" disabled={!editablePrice} value={editablePrice ? value.lines[i].price : l.product ? numToInput(l.product.sale_price, 2) : ''} onChange={(e) => patch(i, { price: e.target.value })} />
+              </label>
               <Button variant="ghost" size="sm" aria-label="Remover item" disabled={value.lines.length === 1} onClick={() => onChange({ ...value, lines: value.lines.filter((_, j) => j !== i) })}><Trash2 className="h-4 w-4" /></Button>
             </div>
             {l.product_id && l.error && <p className="mt-1 text-[12px] text-red-600">{l.error}</p>}

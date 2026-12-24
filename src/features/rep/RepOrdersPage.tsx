@@ -45,12 +45,15 @@ export function RepOrdersPage({ storeId }: { storeId: string }) {
         ) : (
           <>
             <Table>
-              <THead><tr><TH>Nº</TH><TH>Cliente</TH><TH className="hidden sm:table-cell">Criado em</TH><TH>Situação</TH><TH className="text-right">Total</TH></tr></THead>
+              <THead><tr><TH className="hidden sm:table-cell">Nº</TH><TH>Cliente</TH><TH className="hidden sm:table-cell">Criado em</TH><TH>Situação</TH><TH className="text-right">Total</TH></tr></THead>
               <TBody>
                 {slice.map((o) => (
                   <TR key={o.id} className="cursor-pointer" onClick={() => setOpenId(o.id)}>
-                    <TD><button type="button" className="font-semibold hover:text-acai-700" onClick={(e) => { e.stopPropagation(); setOpenId(o.id); }}>#{o.number}</button></TD>
-                    <TD>{o.customer_name}</TD>
+                    <TD className="hidden font-semibold sm:table-cell">#{o.number}</TD>
+                    <TD>
+                      <button type="button" className="text-left font-medium hover:text-acai-700" onClick={(e) => { e.stopPropagation(); setOpenId(o.id); }}>{o.customer_name}</button>
+                      <div className="text-[12px] text-ink-muted sm:hidden">#{o.number}</div>
+                    </TD>
                     <TD className="hidden whitespace-nowrap text-ink-muted sm:table-cell">{formatDate(o.created_at)}</TD>
                     <TD><OrderBadge status={o.status} /></TD>
                     <TD className="text-right font-semibold tabular">{formatBRL(o.total)}</TD>

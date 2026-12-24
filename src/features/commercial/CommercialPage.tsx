@@ -40,8 +40,8 @@ export default function CommercialPage() {
         <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
           {filter('Representante', 'Todos os representantes', rep, setRep, reps.map((r) => [r.id, r.name]))}
           {filter('Origem do lead', 'Todas as origens', origin, setOrigin, Object.entries(LEAD_ORIGIN_LABEL))}
-          {filter('Situação do lead', 'Leads em qualquer situação', leadStatus, setLeadStatus, Object.entries(LEAD_STATUS_LABEL))}
-          {filter('Situação do pedido', 'Pedidos em qualquer situação', orderStatus, setOrderStatus, Object.entries(ORDER_STATUS_LABEL).filter(([k]) => k !== 'DRAFT'))}
+          {filter('Situação do lead', 'Leads: todas as situações', leadStatus, setLeadStatus, Object.entries(LEAD_STATUS_LABEL))}
+          {filter('Situação do pedido', 'Pedidos: todos', orderStatus, setOrderStatus, Object.entries(ORDER_STATUS_LABEL).filter(([k]) => k !== 'DRAFT'))}
         </div>
       </div>
       {error ? <Card><ErrorState error={error} onRetry={() => refetch()} /></Card> : !d ? <Spinner /> : (
