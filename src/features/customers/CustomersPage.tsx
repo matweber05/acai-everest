@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Download, Pencil, Phone, Plus, ShoppingBag, Users } from 'lucide-react';
 import { useStore } from '@/contexts/AuthContext';
-import { useCustomers } from '@/lib/api';
+import { useCustomers, useRepresentatives } from '@/lib/api';
 import { downloadCSV } from '@/lib/csv';
 import { PAYMENT_LABEL } from '@/lib/labels';
 import { formatBRL, formatDate, formatDocument } from '@/lib/format';
@@ -17,7 +17,10 @@ import { CustomerFormDialog } from './CustomerFormDialog';
 import type { Customer, CustomerSummary } from '@/types/db';
 
 export default function CustomersPage() {
-  const { storeId } = useStore();
+  const { storeId, isAdmin } = useStore();
+  const { data: reps = [] } = useRepresentatives(storeId, isAdmin);
+  const [params, setParams] = useSearchParams();
+  const rep = params.get('rep') ?? '';
   const navigate = useNavigate();
   const { data = [], isLoading, error, refetch } = useCustomers(storeId);
   const [q, setQ] = useState('');
@@ -29,9 +32,10 @@ export default function CustomersPage() {
     const td = t.replace(/\D/g, '');
     return data.filter((c) =>
       (status === 'all' || (status === 'active' ? c.active : !c.active))
+      && (!rep || (rep === 'none' ? !c.representative_id : c.representative_id === rep))
       && (!t || c.code === t.replace(/^#/, '') || `${c.name} ${c.trade_name ?? ''} ${c.contact_name ?? ''}`.toLowerCase().includes(t)
         || (td.length >= 3 && (c.document ?? '').includes(td))));
-  }, [data, q, status]);
+  }, [data, q, status, rep]);
   const { slice, page, pages, setPage, total } = usePagination(rows);
 
   return (
@@ -42,7 +46,8 @@ export default function CustomersPage() {
             { header: 'Código', value: (r: CustomerSummary) => r.code }, { header: 'Tipo', value: (r) => (r.person_type === 'pf' ? 'Pessoa física' : 'Pessoa jurídica') },
             { header: 'Nome / razão social', value: (r) => r.name }, { header: 'Nome fantasia', value: (r) => r.trade_name }, { header: 'CPF/CNPJ', value: (r) => formatDocument(r.document) },
             { header: 'Contato', value: (r) => r.contact_name }, { header: 'Celular', value: (r) => r.phone_mobile }, { header: 'Telefone fixo', value: (r) => r.phone_landline }, { header: 'Site', value: (r) => r.website }, { header: 'E-mail', value: (r) => r.email },
-            { header: 'Endereço', value: (r) => r.address }, { header: 'Forma de pagamento', value: (r) => (r.payment_method ? PAYMENT_LABEL[r.payment_method] : '') }, { header: 'Condições', value: (r) => r.payment_terms }, { header: 'Situação', value: (r) => (r.active ? 'Ativo' : 'Inativo') },
+            { header: 'Endereço', value: (r) => r.address }, { header: 'Cidade', value: (r) => r.city }, { header: 'UF', value: (r) => r.state },
+            { header: 'Representante', value: (r) => reps.find((x) => x.id === r.representative_id)?.name ?? '' }, { header: 'Forma de pagamento', value: (r) => (r.payment_method ? PAYMENT_LABEL[r.payment_method] : '') }, { header: 'Condições', value: (r) => r.payment_terms }, { header: 'Situação', value: (r) => (r.active ? 'Ativo' : 'Inativo') },
             { header: 'Pedidos', value: (r) => r.orders_count }, { header: 'Total comprado', value: (r) => r.total_spent },
             { header: 'Dia de pagamento', value: (r) => r.payment_day }, { header: 'A receber', value: (r) => r.open_amount }, { header: 'Em atraso', value: (r) => r.overdue_amount },
             { header: 'Último pedido', value: (r) => (r.last_order_at ? formatDate(r.last_order_at) : '') },
@@ -52,6 +57,12 @@ export default function CustomersPage() {
       <Card>
         <div className="flex flex-col gap-2 border-b border-line p-4 sm:flex-row">
           <SearchInput className="flex-1" placeholder="Buscar por nome, código ou CPF/CNPJ" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Buscar cliente" />
+          {isAdmin && reps.length > 0 && (
+            <Select className="sm:w-52" value={rep} onChange={(e) => setParams(e.target.value ? { rep: e.target.value } : {}, { replace: true })} aria-label="Representante">
+              <option value="">Todas as carteiras</option><option value="none">Sem representante</option>
+              {reps.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+            </Select>
+          )}
           <Select className="sm:w-40" value={status} onChange={(e) => setStatus(e.target.value as typeof status)} aria-label="Situação">
             <option value="active">Ativos</option><option value="inactive">Inativos</option><option value="all">Todos</option>
           </Select>

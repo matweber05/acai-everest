@@ -25,6 +25,8 @@ const schema = z.object({
   website: z.string().max(200).optional(),
   email: z.string().trim().optional().refine((v) => !v || z.string().email().safeParse(v).success, 'E-mail inválido'),
   address: z.string().max(300).optional(),
+  city: z.string().max(80).optional(),
+  state: z.string().trim().optional().refine((v) => !v || /^[A-Za-z]{2}$/.test(v), 'UF com 2 letras'),
   payment_method: z.string().optional(),
   payment_terms: z.string().max(200).optional(),
   payment_day: z.string().optional().refine((v) => !v || (/^\d{1,2}$/.test(v) && +v >= 1 && +v <= 31), 'Dia de 1 a 31'),
@@ -53,7 +55,7 @@ export function CustomerFormDialog({ open, onOpenChange, customer, onSaved }: {
     if (open) reset({
       person_type: customer?.person_type ?? 'pj', name: customer?.name ?? '', trade_name: customer?.trade_name ?? '',
       document: formatDocument(customer?.document), contact_name: customer?.contact_name ?? '', phone_landline: customer?.phone_landline ?? '', phone_mobile: customer?.phone_mobile ?? '', website: customer?.website ?? '',
-      email: customer?.email ?? '', address: customer?.address ?? '', payment_method: customer?.payment_method ?? '', payment_terms: customer?.payment_terms ?? '', payment_day: customer?.payment_day ? String(customer.payment_day) : '', notes: customer?.notes ?? '', active: customer?.active ?? true,
+      email: customer?.email ?? '', address: customer?.address ?? '', city: customer?.city ?? '', state: customer?.state ?? '', payment_method: customer?.payment_method ?? '', payment_terms: customer?.payment_terms ?? '', payment_day: customer?.payment_day ? String(customer.payment_day) : '', notes: customer?.notes ?? '', active: customer?.active ?? true,
     });
   }, [open, customer, reset]);
 
@@ -62,7 +64,7 @@ export function CustomerFormDialog({ open, onOpenChange, customer, onSaved }: {
       person_type: v.person_type, name: v.name.trim(), trade_name: v.person_type === 'pj' ? v.trade_name?.trim() || null : null,
       document: digitsOnly(v.document) || null, contact_name: v.contact_name?.trim() || null, phone_landline: v.phone_landline?.trim() || null, phone_mobile: v.phone_mobile?.trim() || null,
       website: v.person_type === 'pj' ? v.website?.trim() || null : null,
-      email: v.email?.trim() || null, address: v.address?.trim() || null, payment_method: v.payment_method || null, payment_terms: v.payment_terms?.trim() || null, payment_day: v.payment_day ? Number(v.payment_day) : null, notes: v.notes?.trim() || null, active: v.active,
+      email: v.email?.trim() || null, address: v.address?.trim() || null, city: v.city?.trim() || null, state: v.state?.trim().toUpperCase() || null, payment_method: v.payment_method || null, payment_terms: v.payment_terms?.trim() || null, payment_day: v.payment_day ? Number(v.payment_day) : null, notes: v.notes?.trim() || null, active: v.active,
     };
     try {
       const saved = await save.mutateAsync(payload);
@@ -97,6 +99,10 @@ export function CustomerFormDialog({ open, onOpenChange, customer, onSaved }: {
           {type === 'pj' && <Field label="Site">{(a) => <Input {...a} inputMode="url" placeholder="www.exemplo.com.br" {...register('website')} />}</Field>}
         </div>
         <Field label="Endereço">{(a) => <Input {...a} placeholder="Opcional" {...register('address')} />}</Field>
+        <div className="grid gap-3 sm:grid-cols-[1fr_90px]">
+          <Field label="Cidade">{(a) => <Input {...a} {...register('city')} />}</Field>
+          <Field label="UF" error={errors.state?.message}>{(a) => <Input {...a} maxLength={2} {...register('state')} />}</Field>
+        </div>
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Forma de pagamento">
             {(a) => <Select {...a} {...register('payment_method')}><option value="">Não definida</option>{Object.entries(PAYMENT_LABEL).filter(([k]) => k !== 'app').map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select>}

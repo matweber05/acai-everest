@@ -64,7 +64,8 @@ begin
        and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e')
      order by p.proname
   loop
-    if f.proname = any(v_known) then continue; end if;
+    -- rep_* são as funções do próprio representante: cobertas em 09_leads_wallet.sql
+    if f.proname = any(v_known) or f.proname like 'rep\_%' then continue; end if;
     perform tst.ok(f.proargnames[1] = 'p_store', format('função %s recebe p_store ou está classificada no teste', f.proname));
     select string_agg(case when i = 1 then quote_literal(tst.get('loja')) else 'null' end || '::' || format_type(ty, null), ', ' order by i)
       into v_args from unnest(f.types) with ordinality as a(ty, i);

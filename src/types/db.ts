@@ -190,6 +190,10 @@ export type PersonType = 'pf' | 'pj';
 export interface Customer {
   id: string;
   store_id: string;
+  representative_id: string | null;
+  lead_id: string | null;
+  city: string | null;
+  state: string | null;
   code: string;
   person_type: PersonType;
   name: string;
@@ -362,21 +366,22 @@ export interface Financials {
 }
 
 // ---------- leads B2B (landing page) ----------
-export type LeadStatus = 'new' | 'contacted' | 'qualified' | 'won' | 'lost';
+export type LeadStatus = 'new' | 'contacted' | 'qualified' | 'waiting' | 'won' | 'lost';
 export interface B2BLead {
   id: string;
   created_at: string;
   status: LeadStatus;
   contact_name: string;
   whatsapp: string;
-  email: string;
+  email: string | null;
   business_name: string;
   cnpj: string | null;
-  segment: 'acaiteria' | 'sorveteria' | 'restaurante' | 'lanchonete' | 'mercado' | 'outro';
-  city: string;
-  state: string;
-  has_business: 'operating' | 'planning';
-  monthly_volume: 'up_to_50' | '50_to_100' | '100_to_300' | '300_to_500' | 'over_500' | 'unknown';
+  // nulos só em leads cadastrados à mão; os do site sempre trazem tudo
+  segment: 'acaiteria' | 'sorveteria' | 'restaurante' | 'lanchonete' | 'mercado' | 'outro' | null;
+  city: string | null;
+  state: string | null;
+  has_business: 'operating' | 'planning' | null;
+  monthly_volume: 'up_to_50' | '50_to_100' | '100_to_300' | '300_to_500' | 'over_500' | 'unknown' | null;
   message: string | null;
   source: string | null;
   campaign: string | null;
@@ -387,5 +392,24 @@ export interface B2BLead {
   representative_id: string | null;
   assigned_at: string | null;
   assigned_by: string | null;
-  origin: 'landing' | 'admin' | 'representative';
+  origin: LeadOrigin;
 }
+export type LeadOrigin = 'landing' | 'admin' | 'representative';
+
+export interface Representative {
+  id: string; user_id: string | null; name: string; email: string; phone: string | null; created_at: string;
+  status: 'active' | 'inactive' | 'pending';
+  leads_count: number; open_leads_count: number; converted_count: number;
+}
+export interface CommercialActivity {
+  id: number; kind: 'created' | 'status' | 'assignment' | 'conversion' | 'note' | 'transfer';
+  details: { from?: string | null; to?: string | null; origin?: LeadOrigin; representative?: string | null };
+  note: string | null; created_at: string; user_name: string | null;
+}
+export interface RepCustomer {
+  id: string; code: string; person_type: PersonType; name: string; trade_name: string | null; document: string | null;
+  contact_name: string | null; phone_mobile: string | null; phone_landline: string | null; email: string | null; website: string | null;
+  address: string | null; city: string | null; state: string | null; active: boolean; created_at: string;
+  origin: LeadOrigin | null; orders_count: number; last_order_at: string | null;
+}
+export interface RepOrder { id: string; number: number; sold_at: string; total: number; status: SaleStatus }

@@ -3,7 +3,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from './supabase';
 import type {
-  AuditLog, B2BLead, Category, CustomerSummary, Receivable, Dashboard, Direction, InventoryCount, InventoryCountItem, Lot, MemberRole, Movement, MovementReason,
+  AuditLog, B2BLead, Category, CustomerSummary, Receivable, Dashboard, Direction, InventoryCount, InventoryCountItem, Lot, MemberRole, Movement, MovementReason, CommercialActivity, RepCustomer, RepOrder, Representative,
   Expense, Financials, Purchase, PurchaseItem, PurchaseStatus, Recipe, RecipeItem, Sale, SaleItem, SaleStatus, StockPosition, Supplier, Unit,
 } from '@/types/db';
 
@@ -34,9 +34,10 @@ export const useSuppliers = (storeId: string) =>
     queryFn: () => unwrap<Supplier[]>(supabase.from('suppliers').select('*').eq('store_id', storeId).order('name')),
   });
 
-export const useCustomers = (storeId: string) =>
+export const useCustomers = (storeId: string, enabled = true) =>
   useQuery({
     queryKey: ['customers', storeId],
+    enabled,
     queryFn: () => unwrap<CustomerSummary[]>(supabase.from('v_customer_summary').select('*').eq('store_id', storeId).order('name')),
   });
 
@@ -270,6 +271,40 @@ export const useLeads = (enabled: boolean) =>
     enabled,
     refetchInterval: 2 * 60_000,
     queryFn: () => unwrap<B2BLead[]>(supabase.rpc('list_b2b_leads')),
+  });
+
+// ---------- comercial (representantes, carteira) ----------
+export const useRepresentatives = (storeId: string, enabled = true) =>
+  useQuery({
+    queryKey: ['representatives', storeId],
+    enabled: enabled && !!storeId,
+    queryFn: () => unwrap<Representative[]>(supabase.rpc('admin_list_representatives', { p_store: storeId })),
+  });
+
+export const useLeadHistory = (scope: 'admin' | 'rep', storeId: string, leadId: string) =>
+  useQuery({
+    queryKey: ['lead-history', scope, storeId, leadId],
+    enabled: !!storeId,
+    queryFn: () => unwrap<CommercialActivity[]>(supabase.rpc(`${scope}_lead_history`, { p_store: storeId, p_lead: leadId })),
+  });
+
+export const useRepLeads = (storeId: string) =>
+  useQuery({
+    queryKey: ['rep-leads', storeId],
+    refetchInterval: 2 * 60_000,
+    queryFn: () => unwrap<B2BLead[]>(supabase.rpc('rep_list_leads', { p_store: storeId })),
+  });
+
+export const useRepCustomers = (storeId: string) =>
+  useQuery({
+    queryKey: ['rep-customers', storeId],
+    queryFn: () => unwrap<RepCustomer[]>(supabase.rpc('rep_list_customers', { p_store: storeId })),
+  });
+
+export const useRepOrders = (storeId: string, customerId: string) =>
+  useQuery({
+    queryKey: ['rep-orders', storeId, customerId],
+    queryFn: () => unwrap<RepOrder[]>(supabase.rpc('rep_customer_orders', { p_store: storeId, p_customer: customerId })),
   });
 
 // ---------- escrita ----------

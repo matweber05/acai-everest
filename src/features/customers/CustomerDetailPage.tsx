@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { ArrowLeft, Globe, Mail, MapPin, Pencil, Phone, ShoppingBag, Smartphone, Trash2 } from 'lucide-react';
 import { useStore } from '@/contexts/AuthContext';
-import { useCustomer, useSales, useWrite } from '@/lib/api';
+import { useCustomer, useRepresentatives, useRpc, useSales, useWrite } from '@/lib/api';
 import { supabase } from '@/lib/supabase';
 import { errorMessage } from '@/lib/errors';
 import { PAYMENT_LABEL, SALE_STATUS_LABEL, channelLabel } from '@/lib/labels';
@@ -11,6 +11,7 @@ import { formatBRL, formatDate, formatDateTime, formatDocument } from '@/lib/for
 import { DueBadge } from '@/components/DueBadge';
 import { Card, CardBody, CardHeader } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { Field, Select } from '@/components/ui/form';
 import { Badge } from '@/components/ui/badge';
 import { ConfirmDialog } from '@/components/ui/confirm';
 import { EmptyState, ErrorState, Spinner } from '@/components/ui/misc';
@@ -27,9 +28,16 @@ export default function CustomerDetailPage() {
   const [editing, setEditing] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const remove = useWrite(() => supabase.from('customers').delete().eq('id', id!));
+  const { data: reps = [] } = useRepresentatives(storeId, isAdmin);
+  const transfer = useRpc<Record<string, unknown>, number>('admin_transfer_customers');
 
   if (isLoading) return <Spinner />;
   if (error || !c) return <Card><ErrorState error={error} onRetry={() => refetch()} /></Card>;
+
+  async function onTransfer(rep: string) {
+    try { await transfer.mutateAsync({ p_store: storeId, p_customers: [id], p_representative: rep || null }); toast.success('Representante atualizado'); }
+    catch (e) { toast.error(errorMessage(e)); }
+  }
 
   async function onDelete() {
     try { await remove.mutateAsync(undefined); toast.success('Cliente excluído'); navigate('/clientes', { replace: true }); }
@@ -102,7 +110,17 @@ export default function CustomerDetailPage() {
             {c.phone_landline && <a href={`tel:${c.phone_landline.replace(/\D/g, '')}`} className="flex items-center gap-2 hover:text-acai-700"><Phone className="h-4 w-4 text-ink-muted" />{c.phone_landline} <span className="text-[12px] text-ink-muted">fixo</span></a>}
             {c.website && <a href={/^https?:\/\//i.test(c.website) ? c.website : `https://${c.website}`} target="_blank" rel="noreferrer noopener" className="flex items-center gap-2 break-all hover:text-acai-700"><Globe className="h-4 w-4 shrink-0 text-ink-muted" />{c.website}</a>}
             {c.email && <a href={`mailto:${c.email}`} className="flex items-center gap-2 break-all hover:text-acai-700"><Mail className="h-4 w-4 shrink-0 text-ink-muted" />{c.email}</a>}
-            {c.address && <p className="flex items-start gap-2"><MapPin className="mt-0.5 h-4 w-4 shrink-0 text-ink-muted" />{c.address}</p>}
+            {(c.address || c.city) && <p className="flex items-start gap-2"><MapPin className="mt-0.5 h-4 w-4 shrink-0 text-ink-muted" />{[c.address, [c.city, c.state].filter(Boolean).join(' - ')].filter(Boolean).join(', ')}</p>}
+            {isAdmin && reps.length > 0 && (
+              <Field label="Representante responsável">
+                {(p) => (
+                  <Select {...p} value={c.representative_id ?? ''} disabled={transfer.isPending} onChange={(e) => onTransfer(e.target.value)}>
+                    <option value="">Sem representante</option>
+                    {reps.filter((r) => r.status !== 'inactive' || r.id === c.representative_id).map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+                  </Select>
+                )}
+              </Field>
+            )}
             <div><div className="text-[12px] text-ink-muted">Pagamento</div>{c.payment_method ? PAYMENT_LABEL[c.payment_method] : 'Não definido'}{c.payment_day && <span> · todo dia {c.payment_day}</span>}{c.payment_terms && <span className="text-ink-muted"> · {c.payment_terms}</span>}</div>
             {c.notes && <p className="rounded-xl bg-surface p-3 text-ink-muted">{c.notes}</p>}
             <p className="border-t border-line pt-3 text-[12px] text-ink-muted">Cliente desde {formatDate(c.created_at)}</p>

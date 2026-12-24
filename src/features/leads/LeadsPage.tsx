@@ -1,15 +1,15 @@
 import { useMemo, useState } from 'react';
-import { Download, Inbox, KanbanSquare, List, Mail, MapPin, MessageCircle, UserCheck, UserPlus } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { Download, Inbox, KanbanSquare, List, Mail, MapPin, MessageCircle, Plus, UserCheck, UserPlus } from 'lucide-react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { useAuth } from '@/contexts/AuthContext';
-import { useCustomer, useLeads, useRpc } from '@/lib/api';
+import { useCustomer, useLeads, useRepresentatives, useRpc } from '@/lib/api';
 import { downloadCSV } from '@/lib/csv';
 import { errorMessage } from '@/lib/errors';
 import { formatDate, formatDateTime, formatDocument } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import { LEAD_HAS_BUSINESS_LABEL, LEAD_SEGMENT_LABEL, LEAD_STATUS_LABEL, LEAD_VOLUME_LABEL } from '@/lib/labels';
+import { LEAD_HAS_BUSINESS_LABEL, LEAD_ORIGIN_LABEL, LEAD_SEGMENT_LABEL, LEAD_STATUS_LABEL, LEAD_VOLUME_LABEL } from '@/lib/labels';
 import { Badge, type Tone } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -18,17 +18,23 @@ import { Field, Select, Textarea } from '@/components/ui/form';
 import { EmptyState, ErrorState, PageHeader, SearchInput, Segmented, Spinner } from '@/components/ui/misc';
 import { Pagination, Table, TBody, TD, TH, THead, TR, usePagination } from '@/components/ui/table';
 import { ConvertLeadDialog } from './ConvertLeadDialog';
+import { LeadHistory } from './LeadHistory';
+import { NewLeadDialog } from './NewLeadDialog';
+import { fmtPhone, leadPlace, waLink } from './shared';
 import type { B2BLead, LeadStatus } from '@/types/db';
 
-const TONE: Record<LeadStatus, Tone> = { new: 'warning', contacted: 'info', qualified: 'acai', won: 'success', lost: 'neutral' };
+const TONE: Record<LeadStatus, Tone> = { new: 'warning', contacted: 'info', qualified: 'acai', waiting: 'info', won: 'success', lost: 'neutral' };
 const STATUSES = Object.keys(LEAD_STATUS_LABEL) as LeadStatus[];
 
-const fmtPhone = (d: string) => (d.length === 11 ? `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}` : `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`);
-const waLink = (d: string, name: string) => `https://wa.me/55${d}?text=${encodeURIComponent(`Olá, ${name.split(' ')[0]}! Aqui é da Açaí Everest. Recebemos seu cadastro pelo site e gostaria de entender melhor o seu negócio.`)}`;
-
 export default function LeadsPage() {
-  const { isAdmin } = useAuth();
+  const { isAdmin, store } = useAuth();
+  const storeId = store?.id ?? '';
   const { data = [], isLoading, error, refetch } = useLeads(isAdmin);
+  const { data: reps = [] } = useRepresentatives(storeId, isAdmin);
+  const [params, setParams] = useSearchParams();
+  const rep = params.get('rep') ?? '';
+  const [creating, setCreating] = useState(false);
+  const repName = (id: string | null) => reps.find((r) => r.id === id)?.name;
   const [tab, setTab] = useState<'all' | LeadStatus>('all');
   const [q, setQ] = useState('');
   const [segment, setSegment] = useState('');
@@ -43,28 +49,29 @@ export default function LeadsPage() {
     for (const l of data) c[l.status] = (c[l.status] ?? 0) + 1;
     return c;
   }, [data]);
-  const ufs = useMemo(() => [...new Set(data.map((l) => l.state))].sort(), [data]);
+  const ufs = useMemo(() => [...new Set(data.flatMap((l) => l.state ?? []))].sort(), [data]);
 
   const rows = useMemo(() => {
     const t = q.trim().toLowerCase();
     const td = t.replace(/\D/g, '');
     return data.filter((l) =>
       (view === 'kanban' || tab === 'all' || l.status === tab) && (!segment || l.segment === segment) && (!uf || l.state === uf)
-      && (!t || `${l.contact_name} ${l.business_name} ${l.email} ${l.city}`.toLowerCase().includes(t) || (td.length >= 3 && (l.whatsapp.includes(td) || (l.cnpj ?? '').includes(td)))));
-  }, [data, view, tab, q, segment, uf]);
+      && (!rep || (rep === 'none' ? !l.representative_id : l.representative_id === rep))
+      && (!t || `${l.contact_name} ${l.business_name} ${l.email ?? ''} ${l.city ?? ''}`.toLowerCase().includes(t) || (td.length >= 3 && (l.whatsapp.includes(td) || (l.cnpj ?? '').includes(td)))));
+  }, [data, view, tab, q, segment, uf, rep]);
   const { slice, page, pages, setPage, total } = usePagination(rows);
 
   if (!isAdmin) return <EmptyState icon={<Inbox className="h-7 w-7" />} title="Acesso restrito" description="Apenas administradores podem ver os leads." />;
 
   return (
     <>
-      <PageHeader title="Leads" description="Estabelecimentos que pediram contato pela landing page. Acompanhe o atendimento de cada um."
-        actions={<><Segmented ariaLabel="Visualização" value={view} onChange={setView} options={[{ value: 'kanban', label: <span className="inline-flex items-center gap-1.5"><KanbanSquare className="h-4 w-4" />Kanban</span> }, { value: 'list', label: <span className="inline-flex items-center gap-1.5"><List className="h-4 w-4" />Lista</span> }]} /><Button variant="secondary" disabled={!rows.length} onClick={() => downloadCSV('leads', rows, [
+      <PageHeader title="Leads" description="Contatos do site e cadastrados à mão. Distribua entre os representantes e acompanhe o atendimento."
+        actions={<><Segmented ariaLabel="Visualização" value={view} onChange={setView} options={[{ value: 'kanban', label: <span className="inline-flex items-center gap-1.5"><KanbanSquare className="h-4 w-4" />Kanban</span> }, { value: 'list', label: <span className="inline-flex items-center gap-1.5"><List className="h-4 w-4" />Lista</span> }]} /><Button onClick={() => setCreating(true)}><Plus className="h-4 w-4" />Novo lead</Button><Button variant="secondary" disabled={!rows.length} onClick={() => downloadCSV('leads', rows, [
           { header: 'Recebido em', value: (r: B2BLead) => formatDateTime(r.created_at) }, { header: 'Situação', value: (r) => LEAD_STATUS_LABEL[r.status] },
           { header: 'Responsável', value: (r) => r.contact_name }, { header: 'WhatsApp', value: (r) => fmtPhone(r.whatsapp) }, { header: 'E-mail', value: (r) => r.email },
-          { header: 'Estabelecimento', value: (r) => r.business_name }, { header: 'CNPJ', value: (r) => formatDocument(r.cnpj) }, { header: 'Segmento', value: (r) => LEAD_SEGMENT_LABEL[r.segment] },
-          { header: 'Cidade', value: (r) => r.city }, { header: 'UF', value: (r) => r.state }, { header: 'Negócio', value: (r) => LEAD_HAS_BUSINESS_LABEL[r.has_business] },
-          { header: 'Demanda', value: (r) => LEAD_VOLUME_LABEL[r.monthly_volume] }, { header: 'Mensagem', value: (r) => r.message }, { header: 'Origem', value: (r) => r.source },
+          { header: 'Estabelecimento', value: (r) => r.business_name }, { header: 'CNPJ', value: (r) => formatDocument(r.cnpj) }, { header: 'Segmento', value: (r) => (r.segment ? LEAD_SEGMENT_LABEL[r.segment] : '') },
+          { header: 'Cidade', value: (r) => r.city }, { header: 'UF', value: (r) => r.state }, { header: 'Negócio', value: (r) => (r.has_business ? LEAD_HAS_BUSINESS_LABEL[r.has_business] : '') },
+          { header: 'Demanda', value: (r) => (r.monthly_volume ? LEAD_VOLUME_LABEL[r.monthly_volume] : '') }, { header: 'Mensagem', value: (r) => r.message }, { header: 'Origem', value: (r) => LEAD_ORIGIN_LABEL[r.origin] }, { header: 'Fonte', value: (r) => r.source }, { header: 'Representante', value: (r) => repName(r.representative_id) ?? '' },
           { header: 'Campanha', value: (r) => r.campaign }, { header: 'Observação interna', value: (r) => r.internal_note },
         ])}><Download className="h-4 w-4" />CSV</Button></>} />
       <Card>
@@ -81,11 +88,15 @@ export default function LeadsPage() {
               <option value="">Todos os estados</option>
               {ufs.map((u) => <option key={u} value={u}>{u}</option>)}
             </Select>
+            <Select className="sm:w-52" value={rep} onChange={(e) => setParams(e.target.value ? { rep: e.target.value } : {}, { replace: true })} aria-label="Representante">
+              <option value="">Todos os representantes</option><option value="none">Sem responsável</option>
+              {reps.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+            </Select>
           </div>
         </div>
-        {error ? <ErrorState error={error} onRetry={() => refetch()} /> : isLoading ? <Spinner /> : view === 'kanban' && data.length > 0 ? <Board rows={rows} onOpen={setOpen} onConvert={setConvert} /> : rows.length === 0 ? (
+        {error ? <ErrorState error={error} onRetry={() => refetch()} /> : isLoading ? <Spinner /> : view === 'kanban' && data.length > 0 ? <Board rows={rows} repName={repName} onOpen={setOpen} onConvert={setConvert} /> : rows.length === 0 ? (
           <EmptyState icon={<Inbox className="h-7 w-7" />} title={data.length ? 'Nenhum lead encontrado' : 'Nenhum lead recebido ainda'}
-            description={data.length ? 'Ajuste os filtros para ver outros leads.' : 'Quando alguém preencher o formulário da landing page, o cadastro aparece aqui.'} />
+            description={data.length ? 'Ajuste os filtros para ver outros leads.' : 'Os envios do site aparecem aqui. Você também pode cadastrar à mão.'} />
         ) : (
           <>
             <Table>
@@ -96,11 +107,11 @@ export default function LeadsPage() {
                     <TD className="whitespace-nowrap text-ink-muted">{formatDate(l.created_at)}</TD>
                     <TD>
                       <button type="button" className="text-left font-medium hover:text-acai-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-acai-400" onClick={(e) => { e.stopPropagation(); setOpen(l); }}>{l.business_name}</button>
-                      <div className="text-[12px] text-ink-muted">{LEAD_SEGMENT_LABEL[l.segment]}</div>
+                      <div className="text-[12px] text-ink-muted">{[l.segment && LEAD_SEGMENT_LABEL[l.segment], repName(l.representative_id) ?? 'Sem responsável'].filter(Boolean).join(' · ')}</div>
                     </TD>
                     <TD className="hidden md:table-cell"><div>{l.contact_name}</div><div className="text-[12px] text-ink-muted">{fmtPhone(l.whatsapp)}</div></TD>
-                    <TD className="hidden lg:table-cell">{l.city} - {l.state}</TD>
-                    <TD className="hidden lg:table-cell">{LEAD_VOLUME_LABEL[l.monthly_volume]}</TD>
+                    <TD className="hidden lg:table-cell">{leadPlace(l) || '—'}</TD>
+                    <TD className="hidden lg:table-cell">{l.monthly_volume ? LEAD_VOLUME_LABEL[l.monthly_volume] : '—'}</TD>
                     <TD><Badge tone={TONE[l.status]}>{LEAD_STATUS_LABEL[l.status]}</Badge></TD>
                   </TR>
                 ))}
@@ -111,6 +122,7 @@ export default function LeadsPage() {
         )}
       </Card>
       {open && <LeadDialog key={open.id} lead={data.find((l) => l.id === open.id) ?? open} onClose={() => setOpen(null)} onConvert={(c) => { setOpen(null); setConvert(c); }} />}
+      {creating && <NewLeadDialog storeId={storeId} reps={reps} onClose={() => setCreating(false)} />}
       {convert && <ConvertLeadDialog key={convert.lead.id} {...convert} onClose={() => setConvert(null)} />}
     </>
   );
@@ -140,6 +152,11 @@ function LeadDialog({ lead, onClose, onConvert }: { lead: B2BLead; onClose: () =
   const [status, setStatus] = useState<LeadStatus>(lead.status);
   const [note, setNote] = useState(lead.internal_note ?? '');
   const save = useRpc<{ p_id: string; p_status: string; p_note: string }>('update_b2b_lead');
+  const { data: reps = [] } = useRepresentatives(lead.store_id ?? '', !!lead.store_id);
+  const assign = useRpc<Record<string, unknown>, number>('admin_assign_leads');
+  const onAssign = (rep: string) => assign.mutateAsync({ p_store: lead.store_id, p_leads: [lead.id], p_representative: rep || null })
+    .then(() => toast.success(rep ? 'Lead atribuído.' : 'Atribuição removida.'))
+    .catch((e) => toast.error(errorMessage(e)));
   const dirty = status !== lead.status || note.trim() !== (lead.internal_note ?? '');
 
   const persist = () => save.mutateAsync({ p_id: lead.id, p_status: status, p_note: note })
@@ -157,8 +174,8 @@ function LeadDialog({ lead, onClose, onConvert }: { lead: B2BLead; onClose: () =
       footer={<><Button variant="secondary" onClick={onClose}>Fechar</Button><Button onClick={onSave} loading={save.isPending} disabled={!dirty}>Salvar</Button></>}>
       <div className="space-y-5">
         <div className="flex flex-wrap gap-2">
-          <a href={waLink(lead.whatsapp, lead.contact_name)} target="_blank" rel="noopener noreferrer"><Button variant="success" size="sm"><MessageCircle className="h-4 w-4" />Chamar no WhatsApp</Button></a>
-          <a href={`mailto:${lead.email}`}><Button variant="secondary" size="sm"><Mail className="h-4 w-4" />Enviar e-mail</Button></a>
+          <a href={waLink(lead)} target="_blank" rel="noopener noreferrer"><Button variant="success" size="sm"><MessageCircle className="h-4 w-4" />Chamar no WhatsApp</Button></a>
+          {lead.email && <a href={`mailto:${lead.email}`}><Button variant="secondary" size="sm"><Mail className="h-4 w-4" />Enviar e-mail</Button></a>}
           {lead.customer_id ? <CustomerLink id={lead.customer_id} />
             : lead.status === 'won' && <Button variant="secondary" size="sm" onClick={() => onConvert({ lead })}><UserPlus className="h-4 w-4" />Cadastrar como cliente</Button>}
         </div>
@@ -167,28 +184,39 @@ function LeadDialog({ lead, onClose, onConvert }: { lead: B2BLead; onClose: () =
           <Info label="WhatsApp">{fmtPhone(lead.whatsapp)}</Info>
           <Info label="E-mail">{lead.email}</Info>
           <Info label="CNPJ">{formatDocument(lead.cnpj)}</Info>
-          <Info label="Segmento">{LEAD_SEGMENT_LABEL[lead.segment]}</Info>
-          <Info label="Localização">{lead.city} - {lead.state}</Info>
-          <Info label="Situação do negócio">{LEAD_HAS_BUSINESS_LABEL[lead.has_business]}</Info>
-          <Info label="Demanda estimada">{LEAD_VOLUME_LABEL[lead.monthly_volume]}</Info>
-          {lead.source && <Info label="Origem">{lead.source}{lead.campaign ? ` · ${lead.campaign}` : ''}</Info>}
+          <Info label="Segmento">{lead.segment && LEAD_SEGMENT_LABEL[lead.segment]}</Info>
+          <Info label="Localização">{leadPlace(lead)}</Info>
+          <Info label="Situação do negócio">{lead.has_business && LEAD_HAS_BUSINESS_LABEL[lead.has_business]}</Info>
+          <Info label="Demanda estimada">{lead.monthly_volume && LEAD_VOLUME_LABEL[lead.monthly_volume]}</Info>
+          <Info label="Origem">{[LEAD_ORIGIN_LABEL[lead.origin], lead.source, lead.campaign].filter(Boolean).join(' · ')}</Info>
         </dl>
-        {lead.message && <div className="rounded-xl bg-surface p-3 text-sm"><p className="mb-1 text-[12px] font-medium text-ink-muted">Mensagem do cliente</p><p className="whitespace-pre-wrap break-words">{lead.message}</p></div>}
+        {lead.message && <div className="rounded-xl bg-surface p-3 text-sm"><p className="mb-1 text-[12px] font-medium text-ink-muted">Mensagem / informações do contato</p><p className="whitespace-pre-wrap break-words">{lead.message}</p></div>}
         <div className="grid gap-4 border-t border-line pt-4">
+          {lead.store_id && (
+            <Field label="Representante responsável" hint={lead.assigned_at ? `Atribuído em ${formatDateTime(lead.assigned_at)}` : undefined}>
+              {(p) => (
+                <Select {...p} value={lead.representative_id ?? ''} disabled={assign.isPending} onChange={(e) => onAssign(e.target.value)}>
+                  <option value="">Sem responsável</option>
+                  {reps.filter((r) => r.status !== 'inactive' || r.id === lead.representative_id).map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+                </Select>
+              )}
+            </Field>
+          )}
           <Field label="Situação do atendimento" hint={lead.status_changed_at ? `Alterada em ${formatDateTime(lead.status_changed_at)}` : undefined}>
             {(p) => <Select {...p} value={status} onChange={(e) => setStatus(e.target.value as LeadStatus)}>{STATUSES.map((s) => <option key={s} value={s}>{LEAD_STATUS_LABEL[s]}</option>)}</Select>}
           </Field>
           <Field label="Observação interna" hint="Visível só para administradores.">
-            {(p) => <Textarea {...p} rows={3} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Ex.: liguei, pediu proposta para a próxima semana" />}
+            {(p) => <Textarea {...p} rows={3} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Anotações da administração" />}
           </Field>
         </div>
+        {lead.store_id && <LeadHistory scope="admin" storeId={lead.store_id} leadId={lead.id} />}
       </div>
     </Dialog>
   );
 }
 
 const COLUMN_TONE: Record<LeadStatus, string> = {
-  new: 'border-t-mango-400', contacted: 'border-t-turq-400', qualified: 'border-t-acai-500', won: 'border-t-leaf-500', lost: 'border-t-gray-300',
+  new: 'border-t-mango-400', contacted: 'border-t-turq-400', qualified: 'border-t-acai-500', waiting: 'border-t-mango-600', won: 'border-t-leaf-500', lost: 'border-t-gray-300',
 };
 
 function daysAgo(iso: string) {
@@ -197,7 +225,7 @@ function daysAgo(iso: string) {
 }
 
 /** Quadro por situação. Arraste o cartão para outra coluna (ou use "Mover para" no celular/teclado). */
-function Board({ rows, onOpen, onConvert }: { rows: B2BLead[]; onOpen: (l: B2BLead) => void; onConvert: (c: Conversion | null) => void }) {
+function Board({ rows, repName, onOpen, onConvert }: { rows: B2BLead[]; repName: (id: string | null) => string | undefined; onOpen: (l: B2BLead) => void; onConvert: (c: Conversion | null) => void }) {
   const qc = useQueryClient();
   const move = useRpc<{ p_id: string; p_status: string; p_note: string }>('update_b2b_lead');
   const [dragId, setDragId] = useState<string | null>(null);
@@ -221,7 +249,7 @@ function Board({ rows, onOpen, onConvert }: { rows: B2BLead[]; onOpen: (l: B2BLe
   };
 
   return (
-    <div className="flex snap-x gap-3 overflow-x-auto p-4 pb-5 lg:grid lg:grid-cols-5 lg:overflow-visible" role="list" aria-label="Quadro de leads">
+    <div className="flex snap-x gap-3 overflow-x-auto p-4 pb-5 xl:grid xl:grid-cols-6 xl:overflow-visible" role="list" aria-label="Quadro de leads">
       {STATUSES.map((st) => {
         const items = rows.filter((l) => l.status === st);
         return (
@@ -229,7 +257,7 @@ function Board({ rows, onOpen, onConvert }: { rows: B2BLead[]; onOpen: (l: B2BLe
             onDragOver={(e) => { if (dragId) { e.preventDefault(); setOver(st); } }}
             onDragLeave={() => setOver((o) => (o === st ? null : o))}
             onDrop={(e) => { e.preventDefault(); const l = rows.find((r) => r.id === dragId); setDragId(null); setOver(null); if (l) moveTo(l, st); }}
-            className={cn('flex min-h-[18rem] w-[17rem] shrink-0 snap-start flex-col rounded-2xl border border-t-4 border-line bg-surface/70 transition-colors lg:w-auto lg:min-w-0', COLUMN_TONE[st], over === st && 'bg-acai-50 ring-2 ring-acai-300')}>
+            className={cn('flex min-h-[18rem] w-[17rem] shrink-0 snap-start flex-col rounded-2xl border border-t-4 border-line bg-surface/70 transition-colors xl:w-auto xl:min-w-0', COLUMN_TONE[st], over === st && 'bg-acai-50 ring-2 ring-acai-300')}>
             <header className="flex items-center justify-between px-3 py-2.5">
               <h3 className="text-[13px] font-bold text-ink">{LEAD_STATUS_LABEL[st]}</h3>
               <Badge tone={TONE[st]}>{items.length}</Badge>
@@ -242,17 +270,18 @@ function Board({ rows, onOpen, onConvert }: { rows: B2BLead[]; onOpen: (l: B2BLe
                     <span className="block text-[14px] font-semibold leading-snug text-ink">{l.business_name}</span>
                     <span className="mt-0.5 block text-[12.5px] text-ink-muted">{l.contact_name} · {fmtPhone(l.whatsapp)}</span>
                     <span className="mt-2 flex flex-wrap gap-1.5">
-                      <Badge tone="acai">{LEAD_SEGMENT_LABEL[l.segment]}</Badge>
-                      <Badge>{LEAD_VOLUME_LABEL[l.monthly_volume]}</Badge>
+                      {l.segment && <Badge tone="acai">{LEAD_SEGMENT_LABEL[l.segment]}</Badge>}
+                      {l.monthly_volume && <Badge>{LEAD_VOLUME_LABEL[l.monthly_volume]}</Badge>}
+                      <Badge tone={l.representative_id ? 'info' : 'warning'}>{repName(l.representative_id) ?? 'Sem responsável'}</Badge>
                     </span>
                     <span className="mt-2 flex items-center justify-between text-[12px] text-ink-soft">
-                      <span className="inline-flex items-center gap-1"><MapPin className="h-3 w-3" aria-hidden />{l.city} - {l.state}</span>
+                      <span className="inline-flex items-center gap-1"><MapPin className="h-3 w-3" aria-hidden />{leadPlace(l) || '—'}</span>
                       <span>{daysAgo(l.created_at)}</span>
                     </span>
                     {l.internal_note && <span className="mt-2 block line-clamp-2 rounded-lg bg-surface px-2 py-1 text-[12px] text-ink-muted">{l.internal_note}</span>}
                   </button>
                   <div className="mt-2 flex items-center gap-2 border-t border-line pt-2">
-                    <a href={waLink(l.whatsapp, l.contact_name)} target="_blank" rel="noopener noreferrer" aria-label={`WhatsApp de ${l.contact_name}`}
+                    <a href={waLink(l)} target="_blank" rel="noopener noreferrer" aria-label={`WhatsApp de ${l.contact_name}`}
                       className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-leaf-100 text-leaf-700 hover:bg-leaf-300"><MessageCircle className="h-4 w-4" /></a>
                     <Select aria-label={`Mover ${l.business_name} para`} className="h-7 !rounded-lg !py-0 !pl-2 !pr-7 text-[12px] [background-position:right_0.4rem_center]" value={l.status} onChange={(e) => moveTo(l, e.target.value as LeadStatus)}>
                       {STATUSES.map((x) => <option key={x} value={x}>{LEAD_STATUS_LABEL[x]}</option>)}

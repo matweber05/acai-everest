@@ -9,14 +9,16 @@ import { Dialog } from '@/components/ui/dialog';
 import { Field, Input, Select } from '@/components/ui/form';
 import type { B2BLead } from '@/types/db';
 
-type Args = { p_lead_id: string; p_store_id: string; p_customer: Record<string, string>; p_note: string | null };
+type Result = { code: string; created: boolean };
 
 /**
  * Confirmação para cadastrar o lead como cliente. "Só mudar a situação" é oferecido
  * apenas quando o lead ainda não está como "Virou cliente" (onSkip).
  */
-export function ConvertLeadDialog({ lead, note, onClose, onSkip }: {
+export function ConvertLeadDialog({ lead, note, onClose, onSkip, asRep }: {
   lead: B2BLead; note?: string; onClose: () => void; onSkip?: () => void;
+  /** conversão feita pelo representante: exige CPF/CNPJ e não consulta a lista de clientes */
+  asRep?: boolean;
 }) {
   const { memberships, store } = useAuth();
   // o lead já pertence a uma loja: só ela pode receber o cliente
@@ -25,39 +27,39 @@ export function ConvertLeadDialog({ lead, note, onClose, onSkip }: {
   const [form, setForm] = useState({
     name: lead.business_name, trade_name: lead.business_name, document: formatDocument(lead.cnpj),
     contact_name: lead.contact_name, phone_mobile: lead.whatsapp.replace(/^(\d{2})(\d+)(\d{4})$/, '($1) $2-$3'),
-    email: lead.email, address: `${lead.city} - ${lead.state}`,
+    email: lead.email ?? '', address: '', city: lead.city ?? '', state: lead.state ?? '',
   });
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) => setForm((f) => ({ ...f, [k]: e.target.value }));
-  const convert = useRpc<Args, { code: string; created: boolean }>('convert_b2b_lead');
-  const customers = useCustomers(storeId);
+  const convert = useRpc<Record<string, unknown>, Result>(asRep ? 'rep_convert_lead' : 'convert_b2b_lead');
+  const customers = useCustomers(storeId, !asRep);
 
   const doc = digitsOnly(form.document);
   const existing = doc ? customers.data?.find((c) => c.document === doc) : undefined;
   const nameError = form.name.trim().length < 2 ? 'Informe o nome ou razão social' : undefined;
-  const docError = doc && doc.length !== 11 && doc.length !== 14 ? 'Informe um CPF (11 dígitos) ou CNPJ (14 dígitos)' : undefined;
+  const docError = (asRep && !doc) || (doc && doc.length !== 11 && doc.length !== 14) ? 'Informe um CPF (11 dígitos) ou CNPJ (14 dígitos)' : undefined;
 
-  const confirm = () => convert.mutate({
-    p_lead_id: lead.id, p_store_id: storeId, p_note: note ?? null,
-    p_customer: { ...form, document: doc, person_type: doc.length === 11 ? 'pf' : 'pj', trade_name: doc.length === 11 ? '' : form.trade_name },
-  }, {
+  const customer = { ...form, document: doc, person_type: doc.length === 11 ? 'pf' : 'pj', trade_name: doc.length === 11 ? '' : form.trade_name };
+  const confirm = () => convert.mutate(asRep
+    ? { p_store: storeId, p_lead: lead.id, p_customer: customer }
+    : { p_lead_id: lead.id, p_store_id: storeId, p_note: note ?? null, p_customer: customer }, {
     onSuccess: (c) => { toast.success(c.created ? `Cliente cadastrado — código ${c.code}` : `Lead vinculado ao cliente ${c.code}`); onClose(); },
     onError: (e) => toast.error(errorMessage(e)),
   });
 
   return (
     <Dialog open onOpenChange={(o) => { if (!o && !convert.isPending) onClose(); }} size="md" title="Cadastrar como cliente?"
-      description="Confira os dados. O lead será marcado como “Virou cliente”."
+      description="Confira os dados. O lead será marcado como “Convertido”."
       footer={<>
         <Button variant="secondary" onClick={onClose} disabled={convert.isPending}>Cancelar</Button>
         {onSkip && <Button variant="secondary" onClick={onSkip} disabled={convert.isPending}>Só mudar a situação</Button>}
-        <Button onClick={confirm} loading={convert.isPending} disabled={!storeId || customers.isLoading || (!existing && (!!nameError || !!docError))}>{existing ? 'Vincular cliente' : 'Cadastrar cliente'}</Button>
+        <Button onClick={confirm} loading={convert.isPending} disabled={!storeId || (!asRep && customers.isLoading) || (!existing && (!!nameError || !!docError))}>{existing ? 'Vincular cliente' : 'Cadastrar cliente'}</Button>
       </>}>
       <div className="space-y-3">
-        <Field label="Loja">
+        {!asRep && <Field label="Loja">
           {(p) => <Select {...p} value={storeId} onChange={(e) => setStoreId(e.target.value)}>{stores.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</Select>}
-        </Field>
+        </Field>}
         {existing && <p role="status" className="rounded-xl bg-surface p-3 text-sm">Esta loja já tem o cliente <strong>{existing.code} · {existing.name}</strong>{existing.active ? '' : ' (inativo)'} com este documento. O lead será vinculado a ele, sem alterar o cadastro.</p>}
-        <Field label="CPF/CNPJ" error={docError}>{(p) => <Input {...p} inputMode="numeric" placeholder="Opcional" value={form.document} onChange={set('document')} />}</Field>
+        <Field label="CPF/CNPJ" error={docError}>{(p) => <Input {...p} inputMode="numeric" placeholder={asRep ? undefined : 'Opcional'} value={form.document} onChange={set('document')} />}</Field>
         {!existing && <>
           <Field label="Nome / razão social" required error={nameError}>{(p) => <Input {...p} maxLength={160} value={form.name} onChange={set('name')} />}</Field>
           <Field label="Nome fantasia">{(p) => <Input {...p} maxLength={160} value={form.trade_name} onChange={set('trade_name')} />}</Field>
@@ -66,7 +68,11 @@ export function ConvertLeadDialog({ lead, note, onClose, onSkip }: {
             <Field label="Telefone celular">{(p) => <Input {...p} inputMode="tel" value={form.phone_mobile} onChange={set('phone_mobile')} />}</Field>
             <Field label="E-mail">{(p) => <Input {...p} type="email" value={form.email} onChange={set('email')} />}</Field>
           </div>
-          <Field label="Endereço">{(p) => <Input {...p} value={form.address} onChange={set('address')} />}</Field>
+          <Field label="Endereço">{(p) => <Input {...p} maxLength={300} placeholder="Rua, número, bairro" value={form.address} onChange={set('address')} />}</Field>
+          <div className="grid gap-3 sm:grid-cols-[1fr_90px]">
+            <Field label="Cidade">{(p) => <Input {...p} maxLength={80} value={form.city} onChange={set('city')} />}</Field>
+            <Field label="UF">{(p) => <Input {...p} maxLength={2} value={form.state} onChange={set('state')} />}</Field>
+          </div>
         </>}
       </div>
     </Dialog>

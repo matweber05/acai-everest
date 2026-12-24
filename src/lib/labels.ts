@@ -61,7 +61,9 @@ export const EXPENSE_CATEGORY_LABEL: Record<ExpenseCategory, string> = {
   marketing: 'Marketing', maintenance: 'Manutenção', equipment: 'Equipamentos', fees: 'Taxas e tarifas bancárias', other: 'Outras',
 };
 
-export const LEAD_STATUS_LABEL = { new: 'Novo', contacted: 'Contatado', qualified: 'Qualificado', won: 'Virou cliente', lost: 'Perdido' } as const;
+export const LEAD_STATUS_LABEL = { new: 'Novo', contacted: 'Contato realizado', qualified: 'Em negociação', waiting: 'Aguardando retorno', won: 'Convertido', lost: 'Perdido' } as const;
+export const LEAD_ORIGIN_LABEL = { landing: 'Site', admin: 'Cadastro do administrador', representative: 'Cadastro do representante' } as const;
+export const REP_STATUS_LABEL = { active: 'Ativo', pending: 'Aguardando cadastro', inactive: 'Inativo' } as const;
 export const LEAD_SEGMENT_LABEL = { acaiteria: 'Açaiteria', sorveteria: 'Sorveteria', restaurante: 'Restaurante', lanchonete: 'Lanchonete', mercado: 'Mercado', outro: 'Outro' } as const;
 export const LEAD_VOLUME_LABEL = { up_to_50: 'Até 50 kg/mês', '50_to_100': '50 a 100 kg/mês', '100_to_300': '100 a 300 kg/mês', '300_to_500': '300 a 500 kg/mês', over_500: 'Acima de 500 kg/mês', unknown: 'Ainda não sabe' } as const;
 export const LEAD_HAS_BUSINESS_LABEL = { operating: 'Já tem estabelecimento funcionando', planning: 'Planejando abrir' } as const;

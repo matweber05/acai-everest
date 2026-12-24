@@ -25,6 +25,8 @@ Toda tabela de negócio tem `store_id`. `store_members(store_id, user_id, role, 
 
 Os dados comerciais ficam em `representatives` (criado automaticamente quando alguém recebe o perfil). Cada lead pertence a uma loja; os do site vão para a marcada em `stores.receives_site_leads`.
 
+Funções `admin_*` exigem administrador da loja; `rep_*` exigem representante ativo e devolvem só o que é dele. `sales.representative_id` é gravado por gatilho a partir do cliente. `commercial_activities` guarda o histórico de leads e transferências e só é lida por funções.
+
 ## Modelo de estoque
 
 | Item | Modelo | Como baixa |
