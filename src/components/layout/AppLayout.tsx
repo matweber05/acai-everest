@@ -6,6 +6,7 @@ import {
   ReceiptText, Settings, TrendingUp, Inbox, Briefcase, ClipboardList, Wallet, Landmark, ShoppingCart, Truck, Users, X, History, Percent,
 } from 'lucide-react';
 import { NotificationBell } from '@/components/NotificationBell';
+import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/contexts/AuthContext';
 import { useQuickActions } from '@/contexts/QuickActions';
 import { useLeads, useOrders, useReceivables } from '@/lib/api';
@@ -43,9 +44,10 @@ export function Greeting() {
 
 export function Brand({ compact, subtitle = 'Gestão da loja' }: { compact?: boolean; subtitle?: string }) {
   const { store } = useAuth();
+  const logoUrl = store?.logo_path ? supabase.storage.from('store-assets').getPublicUrl(store.logo_path).data.publicUrl : '/brand/logo-mark.png';
   return (
     <div className="flex items-center gap-3">
-      <img src="/brand/logo-mark.png" alt="Açaí Everest" className={cn('rounded-xl ring-1 ring-white/15', compact ? 'h-9 w-9' : 'h-11 w-11')} />
+      <img src={logoUrl} alt={store?.name ?? 'Açaí Everest'} className={cn('rounded-xl object-cover ring-1 ring-white/15', compact ? 'h-9 w-9' : 'h-11 w-11')} />
       <div className="min-w-0 leading-tight">
         <div className="truncate text-[15px] font-bold text-white">{store?.name ?? 'Açaí Everest'}</div>
         <div className="text-[11.5px] font-medium uppercase tracking-wider text-acai-200">{subtitle}</div>

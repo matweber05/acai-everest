@@ -40,7 +40,7 @@ function StoreTab() {
     setUploading(true);
     try {
       const path = `${storeId}/logo-${Date.now()}.${file.name.split('.').pop()?.toLowerCase() ?? 'png'}`;
-      const { error } = await supabase.storage.from('store-assets').upload(path, file, { upsert: true, contentType: file.type });
+      const { error } = await supabase.storage.from('store-assets').upload(path, file, { contentType: file.type });
       if (error) throw error;
       await save.mutateAsync({ logo_path: path });
       await refresh();
