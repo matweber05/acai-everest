@@ -100,8 +100,8 @@ function Content({ d, period, tab, setTab, sort, setSort }: { d: Financials; per
   // lucro parcial (só com custos conhecidos) para o resultado, mesmo quando há vendas sem custo
   const grossValue = money(toCents(k.revenue) - toCents(k.cogs));
   const grossPct = k.revenue > 0 ? Math.round((grossValue / k.revenue) * 1000) / 10 : null;
-  // lucro líquido = lucro bruto − perdas − consumo interno − taxas dos canais − despesas operacionais
-  const result = money(toCents(grossValue) - toCents(k.losses) - toCents(k.internal_use) - toCents(k.channel_fees) - toCents(k.expenses_total));
+  // lucro líquido = lucro bruto − perdas − consumo interno − despesas operacionais
+  const result = money(toCents(grossValue) - toCents(k.losses) - toCents(k.internal_use) - toCents(k.expenses_total));
   const netPct = k.revenue > 0 ? Math.round((result / k.revenue) * 1000) / 10 : null;
   const partial = !k.cost_complete;
   const partialHint = partial ? `parcial · ${formatInt(k.sales_missing_cost)} venda(s) sem custo` : undefined;
@@ -128,18 +128,16 @@ function Content({ d, period, tab, setTab, sort, setSort }: { d: Financials; per
           value={grossPct == null ? '—' : formatPct(grossPct)} hint={partialHint ?? 'lucro bruto ÷ receita'} />
       </section>
 
-      <section aria-label="Deduções do lucro" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <section aria-label="Deduções do lucro" className="grid grid-cols-2 gap-3 lg:grid-cols-3">
         <Stat icon={<TrendingDown className="h-4 w-4" />} label="Perdas de estoque" tone={k.losses > 0 ? 'red' : 'leaf'} value={formatBRL(k.losses)} hint="perda, vencido, avaria e ajustes (a custo)" />
         <Stat icon={<HandCoins className="h-4 w-4" />} label="Consumo interno" tone="mango" value={formatBRL(k.internal_use)} hint="saídas de consumo (a custo)" />
-        <Stat icon={<Percent className="h-4 w-4" />} label="Taxas dos canais" tone="mango" value={formatBRL(k.channel_fees)}
-          hint={k.channel_fees > 0 ? 'comissões e taxas sobre a receita' : <>nenhuma taxa configurada · <Link to="/configuracoes" className="underline">configurar</Link></>} />
         <Stat icon={<Landmark className="h-4 w-4" />} label="Despesas operacionais" tone="mango" value={formatBRL(k.expenses_total)}
           hint={k.expenses_total > 0 ? `${formatBRL(k.expenses_recurring)} fixas · ${formatBRL(k.expenses_oneoff)} avulsas` : <>nenhuma no período · <Link to="/despesas" className="underline">cadastrar</Link></>} />
       </section>
 
       <section aria-label="Lucro líquido e compras" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat icon={<PiggyBank className="h-4 w-4" />} label="Lucro líquido" tone={result < 0 ? 'red' : 'leaf'} value={formatBRL(result)}
-          hint={partial ? 'parcial · há vendas sem custo' : 'lucro bruto − perdas − taxas − despesas'} />
+          hint={partial ? 'parcial · há vendas sem custo' : 'lucro bruto − perdas − consumo − despesas'} />
         <Stat icon={<Percent className="h-4 w-4" />} label="Margem líquida" tone={result < 0 ? 'red' : 'leaf'} value={netPct == null ? '—' : formatPct(netPct)} hint="lucro líquido ÷ receita" />
         <Stat icon={<ArrowDownToLine className="h-4 w-4" />} label="Compras recebidas" tone="turq" value={formatBRL(k.purchases_total)}
           hint={`${formatInt(k.purchases_count)} compra(s)${k.purchases_freight > 0 ? ` · ${formatBRL(k.purchases_freight)} de frete` : ''} · já no custo`} />
@@ -191,7 +189,7 @@ function Content({ d, period, tab, setTab, sort, setSort }: { d: Financials; per
         </div>
         {tab === 'product' && <ByProduct d={d} sort={sort} totalProfit={grossValue} />}
         {tab === 'category' && <Grouped rows={d.by_category.map((r) => ({ ...r, label: r.name, sales: null }))} first="Categoria" file="categoria" total={d.kpis} />}
-        {tab === 'channel' && <Grouped rows={d.by_channel.map((r) => ({ ...r, key: r.key, label: channelLabel(r.key), quantity: null, fees: r.fees }))} first="Canal" file="canal" total={d.kpis} period={period} salesHref={(r) => `/vendas?canal=${encodeURIComponent(r.key as string)}&de=${period.from}&ate=${period.to}&situacao=confirmed`} />}
+        {tab === 'channel' && <Grouped rows={d.by_channel.map((r) => ({ ...r, key: r.key, label: channelLabel(r.key), quantity: null }))} first="Canal" file="canal" total={d.kpis} period={period} salesHref={(r) => `/vendas?canal=${encodeURIComponent(r.key as string)}&de=${period.from}&ate=${period.to}&situacao=confirmed`} />}
         {tab === 'payment' && <Grouped rows={d.by_payment.map((r) => ({ ...r, label: PAYMENT_LABEL[r.key as PaymentMethod] ?? r.key, quantity: null }))} first="Forma de pagamento" file="pagamento" total={d.kpis} />}
         {tab === 'expenses' && <Expenses d={d} />}
         {tab === 'losses' && <Losses d={d} />}
@@ -199,23 +197,19 @@ function Content({ d, period, tab, setTab, sort, setSort }: { d: Financials; per
       </Card>
 
       <p className="px-1 text-[12.5px] text-ink-muted">
-        Lucro líquido = receita − custo dos produtos − perdas − consumo interno − taxas dos canais − despesas do período. Compras de estoque não entram direto (viram custo quando o produto é vendido).
-        As taxas usam o percentual atual de cada canal; por produto, as taxas e despesas não são rateadas. Vendas canceladas não entram.
+        Lucro líquido = receita − custo dos produtos − perdas − consumo interno − despesas do período. Compras de estoque não entram direto (viram custo quando o produto é vendido).
+        As despesas não são rateadas por produto. Vendas canceladas não entram.
       </p>
     </div>
   );
 }
 
-interface GroupRow extends FinRow { key?: string; label: string; quantity: number | null; sales: number | null; fees?: number }
-
-const afterFees = (r: GroupRow) => { const p = profitOf(r); return p ? money(toCents(p.profit) - toCents(r.fees ?? 0)) : null; };
+interface GroupRow extends FinRow { key?: string; label: string; quantity: number | null; sales: number | null }
 
 function Grouped({ rows, first, file, total, period, salesHref }: { rows: GroupRow[]; first: string; file: string; total: Financials['kpis']; period?: { from: string; to: string }; salesHref?: (r: GroupRow) => string }) {
-  const withFees = rows.some((r) => r.fees != null);
   const cols: CsvColumn<GroupRow>[] = [
     { header: first, value: (r) => r.label }, { header: 'Receita', value: (r) => r.revenue }, { header: 'Custo', value: (r) => (r.cost_complete ? r.cogs : null) },
     { header: 'Lucro', value: (r) => profitOf(r)?.profit }, { header: 'Margem %', value: (r) => profitOf(r)?.pct },
-    ...(withFees ? [{ header: 'Taxas', value: (r: GroupRow) => r.fees }, { header: 'Lucro após taxas', value: (r: GroupRow) => afterFees(r) }] : []),
   ];
   if (!rows.length) return <EmptyState title="Sem vendas no período" />;
   return (
@@ -223,11 +217,10 @@ function Grouped({ rows, first, file, total, period, salesHref }: { rows: GroupR
       <ExportBar onExport={() => downloadCSV(`financeiro-${file}.csv`, rows, cols)} />
       {period && <p className="px-4 pb-2 text-[13px] text-ink-muted">Vendas confirmadas de <strong>{formatDate(period.from)}</strong> a <strong>{formatDate(period.to)}</strong>{salesHref ? '. Clique no número de vendas para ver quais são.' : '.'}</p>}
       <Table>
-        <THead><tr><TH>{first}</TH><TH className="text-right">{rows[0].sales != null ? 'Vendas' : 'Qtd.'}</TH><TH className="text-right">Receita</TH><TH className="text-right">% da receita</TH><TH className="text-right">Custo</TH><TH className="text-right">Lucro</TH><TH className="text-right">Margem</TH>{withFees && <><TH className="text-right">Taxas</TH><TH className="text-right">Lucro após taxas</TH></>}</tr></THead>
+        <THead><tr><TH>{first}</TH><TH className="text-right">{rows[0].sales != null ? 'Vendas' : 'Qtd.'}</TH><TH className="text-right">Receita</TH><TH className="text-right">% da receita</TH><TH className="text-right">Custo</TH><TH className="text-right">Lucro</TH><TH className="text-right">Margem</TH></tr></THead>
         <TBody>
           {rows.map((r) => {
             const p = profitOf(r);
-            const net = afterFees(r);
             return (
               <TR key={r.label}>
                 <TD className="font-medium">{r.label}</TD>
@@ -237,8 +230,6 @@ function Grouped({ rows, first, file, total, period, salesHref }: { rows: GroupR
                 <TD className="text-right tabular">{r.cost_complete ? formatBRL(r.cogs) : '—'}</TD>
                 <TD className={cn('text-right tabular font-semibold', p && p.profit < 0 && 'text-red-600')}>{p ? formatBRL(p.profit) : '—'}</TD>
                 <TD className="text-right"><MarginBadge pct={p?.pct} /></TD>
-                {withFees && <><TD className="text-right tabular">{r.fees ? <span title={`${r.fees && r.revenue ? formatPct(Math.round((r.fees / r.revenue) * 1000) / 10) : ''} da receita`}>{formatBRL(r.fees)}</span> : '—'}</TD>
-                  <TD className={cn('text-right tabular font-semibold', net != null && net < 0 && 'text-red-600')}>{net != null ? formatBRL(net) : '—'}</TD></>}
               </TR>
             );
           })}

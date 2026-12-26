@@ -27,7 +27,6 @@ export interface Store {
   low_stock_alerts: boolean;
   display_prefs: { page_size?: number };
   payout_rules: Record<string, unknown>;
-  channel_fees: Record<string, number>;
   max_order_discount_pct: number;
   created_at: string;
   updated_at: string;
@@ -385,12 +384,12 @@ export interface Financials {
     purchases_count: number; purchases_total: number; purchases_freight: number; purchases_discounts: number;
     received_in_period: number; receivable_open: number; receivable_overdue: number; receivable_due_7d: number; receivable_count: number;
     stock_value: number;
-    channel_fees: number; expenses_total: number; expenses_recurring: number; expenses_oneoff: number;
+    expenses_total: number; expenses_recurring: number; expenses_oneoff: number;
   };
   daily: { day: string; sales: number; revenue: number; cogs: number; purchases: number }[];
   by_product: (FinRow & { product_id: string; name: string; sku: string; category: string; unit: string; quantity: number; sales: number })[];
   by_category: (FinRow & { name: string; quantity: number })[];
-  by_channel: (FinRow & { key: string; sales: number; fee_pct: number; fees: number })[];
+  by_channel: (FinRow & { key: string; sales: number })[];
   by_payment: (FinRow & { key: string; sales: number })[];
   expenses: { category: ExpenseCategory; value: number; count: number }[];
   losses: { reason: MovementReason; value: number; count: number }[];
