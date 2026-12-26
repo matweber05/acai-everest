@@ -3,7 +3,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from './supabase';
 import type {
-  AdminCommercialMetrics, AppNotification, AuditLog, B2BLead, CommercialMetrics, Category, CustomerSummary, Receivable, Dashboard, Direction, InventoryCount, InventoryCountItem, Lot, MemberRole, Movement, MovementReason, Order, OrderCheck, OrderDetail, OrderProduct, CommercialActivity, RepCustomer, RepOrder, Representative,
+  AdminCommercialMetrics, AppNotification, AuditLog, B2BLead, CommercialMetrics, Category, CustomerSummary, Receivable, Dashboard, Direction, InventoryCount, ProductSale, InventoryCountItem, Lot, MemberRole, Movement, MovementReason, Order, OrderCheck, OrderDetail, OrderProduct, CommercialActivity, RepCustomer, RepOrder, Representative,
   Expense, Financials, Purchase, PurchaseItem, PurchaseStatus, Recipe, RecipeItem, Sale, SaleReceipt, SaleReturn, SaleItem, SaleStatus, StockPosition, Supplier, Unit,
 } from '@/types/db';
 
@@ -226,6 +226,14 @@ export const useDashboard = (storeId: string, from: string, to: string) =>
     queryKey: ['dashboard', storeId, from, to],
     placeholderData: keepPreviousData,
     queryFn: () => unwrap<Dashboard>(supabase.rpc('get_dashboard', { p_store: storeId, p_from: from, p_to: to })),
+  });
+
+// Todos os produtos vendidos no período (o top_products do dashboard só traz os 8 maiores por receita).
+export const useProductSales = (storeId: string, from: string, to: string) =>
+  useQuery({
+    queryKey: ['dashboard', storeId, from, to, 'products'],
+    placeholderData: keepPreviousData,
+    queryFn: () => unwrap<ProductSale[]>(supabase.rpc('report_product_sales', { p_store: storeId, p_from: from, p_to: to })),
   });
 
 export const useExpenses = (storeId: string, enabled = true) =>

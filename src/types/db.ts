@@ -366,6 +366,9 @@ export interface Dashboard {
   recent: { id: string; product: string; direction: Direction; reason: MovementReason; quantity: number; unit: string; occurred_at: string; user: string | null }[];
 }
 
+/** Linha de report_product_sales (campos usados na tela). */
+export interface ProductSale { product_id: string; name: string; unit: string; quantity: number; revenue: number }
+
 /** Retorno de get_financials (somente administradores). */
 export type ExpenseCategory = 'rent' | 'payroll' | 'utilities' | 'internet' | 'taxes' | 'marketing' | 'maintenance' | 'equipment' | 'fees' | 'other';
 export interface Expense {

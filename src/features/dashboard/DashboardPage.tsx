@@ -5,16 +5,17 @@ import {
   ShoppingCart, TrendingUp, Wallet,
 } from 'lucide-react';
 import {
-  Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis,
+  Bar, BarChart, CartesianGrid, LabelList, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from 'recharts';
 import { useStore } from '@/contexts/AuthContext';
 import { useQuickActions } from '@/contexts/QuickActions';
-import { useDashboard } from '@/lib/api';
+import { useDashboard, useProductSales } from '@/lib/api';
 import { addDaysISO, todayISO, formatBRL, formatDate, formatDateTime, formatInt, formatPct, formatQty, shortDayLabel } from '@/lib/format';
 import { periodFromPreset, PERIOD_LABEL, type PeriodPreset } from '@/lib/period';
 import { grossMargin } from '@/lib/money';
 import { REASON_LABEL } from '@/lib/labels';
 import { cn } from '@/lib/utils';
+import type { ProductSale } from '@/types/db';
 import { ReceivablesAlert } from '@/components/ReceivablesAlert';
 import { Card, CardBody, CardHeader } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -167,6 +168,60 @@ function Totals({ items }: { items: { label: string; value: number; color: strin
 
 const chartDesc = (base: string, c: ChartSeries) => `${base} · ${c.periodText}`;
 
+// ---------- produtos mais vendidos ----------
+const TOP_LIMIT = 8;
+
+function TopProducts({ storeId, from, to, salesCount }: { storeId: string; from: string; to: string; salesCount: number }) {
+  const [metric, setMetric] = useState<'quantity' | 'revenue'>('quantity');
+  const { data, error, isLoading, refetch } = useProductSales(storeId, from, to);
+  const byQty = metric === 'quantity';
+  const rows = [...(data ?? [])].sort((a, b) => Number(b[metric]) - Number(a[metric])).slice(0, TOP_LIMIT);
+  // Unidades diferentes (un, kg, L) não se somam: um total para cada.
+  const units = new Map<string, number>();
+  for (const p of data ?? []) units.set(p.unit, (units.get(p.unit) ?? 0) + Number(p.quantity));
+  const valueText = (p: ProductSale) => (byQty ? formatQty(p.quantity, p.unit) : formatBRL(p.revenue));
+
+  return (
+    <Card>
+      <CardHeader title="Produtos mais vendidos" description={byQty ? 'Por quantidade no período' : 'Por receita no período'}
+        action={<Segmented ariaLabel="Ordenar produtos por" value={metric} onChange={setMetric}
+          options={[{ value: 'quantity', label: 'Quantidade' }, { value: 'revenue', label: 'Receita' }]} />} />
+      <CardBody>
+        {error ? <ErrorState error={error} onRetry={() => refetch()} /> : isLoading ? <Skeleton className="h-64 rounded-xl" /> : rows.length ? (<>
+          <div className="mb-2 flex flex-wrap gap-x-6 gap-y-1 text-[12.5px] text-ink-muted">
+            <div>Quantidade vendida: <b className="text-[15px] text-ink tabular">{[...units].map(([u, q]) => formatQty(q, u)).join(' · ')}</b></div>
+            <div>Vendas registradas: <b className="text-[15px] text-ink tabular">{formatInt(salesCount)}</b></div>
+          </div>
+          <div style={{ height: Math.max(160, rows.length * 40) }} role="img"
+            aria-label={`Produtos mais vendidos: ${rows.map((p) => `${p.name}, ${valueText(p)}`).join('; ')}`}>
+            <ResponsiveContainer>
+              <BarChart data={rows} layout="vertical" margin={{ left: 0, right: 84 }}>
+                <CartesianGrid horizontal={false} stroke={GRID} />
+                <XAxis type="number" hide />
+                <YAxis type="category" dataKey="name" tick={AXIS} width={130} axisLine={false} tickLine={false} interval={0} />
+                <Tooltip cursor={{ fill: 'rgba(145,33,159,0.06)' }} content={({ active, payload }) => {
+                  const p = payload?.[0]?.payload as ProductSale | undefined;
+                  if (!active || !p) return null;
+                  return (
+                    <div className="rounded-xl border border-line bg-white px-3 py-2 text-[12.5px] text-ink-muted shadow-pop">
+                      <div className="mb-1 font-semibold text-ink">{p.name}</div>
+                      <div>Quantidade: <b className="text-ink">{formatQty(p.quantity, p.unit)}</b></div>
+                      <div>Receita: <b className="text-ink">{formatBRL(p.revenue)}</b></div>
+                    </div>
+                  );
+                }} />
+                <Bar dataKey={metric} isAnimationActive={false} fill={C_MAIN} radius={[0, 4, 4, 0]} maxBarSize={22}>
+                  <LabelList position="right" valueAccessor={(e: { payload?: ProductSale }) => (e.payload ? valueText(e.payload) : '')} style={{ fontSize: 12, fill: '#5B6170' }} />
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          </div></>
+        ) : <EmptyState title="Ainda sem vendas" />}
+      </CardBody>
+    </Card>
+  );
+}
+
 export default function DashboardPage() {
   const { storeId, store, isAdmin } = useStore();
   const { openMovement } = useQuickActions();
@@ -300,24 +355,7 @@ export default function DashboardPage() {
               </CardBody>
             </Card>
 
-            <Card>
-              <CardHeader title="Produtos mais vendidos" description="Por receita no período" />
-              <CardBody>
-                {data.top_products.length ? (
-                  <div style={{ height: Math.max(160, data.top_products.length * 40) }} role="img" aria-label="Gráfico dos produtos mais vendidos">
-                    <ResponsiveContainer>
-                      <BarChart data={[...data.top_products].sort((a, b) => Number(b.revenue) - Number(a.revenue))} layout="vertical" margin={{ left: 0, right: 16 }}>
-                        <CartesianGrid horizontal={false} stroke={GRID} />
-                        <XAxis type="number" tickFormatter={moneyTick} tick={AXIS} axisLine={false} tickLine={false} />
-                        <YAxis type="category" dataKey="name" tick={AXIS} width={130} axisLine={false} tickLine={false} />
-                        <Tooltip content={<ChartTooltip />} cursor={{ fill: 'rgba(145,33,159,0.06)' }} />
-                        <Bar dataKey="revenue" name="Receita" fill={C_MAIN} radius={[0, 4, 4, 0]} maxBarSize={22} />
-                      </BarChart>
-                    </ResponsiveContainer>
-                  </div>
-                ) : <EmptyState title="Ainda sem vendas" />}
-              </CardBody>
-            </Card>
+            <TopProducts storeId={storeId} from={period.from} to={period.to} salesCount={k.sales_count} />
 
             <Card>
               <CardHeader title="Estoque por categoria" description="Valor a preço de custo" />
