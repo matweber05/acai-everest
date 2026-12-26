@@ -1,8 +1,10 @@
+import { useSearchParams } from 'react-router-dom';
 import { useStore } from '@/contexts/AuthContext';
 import { useRepDashboard } from '@/lib/api';
 import { addDaysISO, formatBRL, formatInt, formatPct, todayISO } from '@/lib/format';
 import { Card } from '@/components/ui/card';
-import { ErrorState, PageHeader, Spinner } from '@/components/ui/misc';
+import { ErrorState, PageHeader, Segmented, Spinner } from '@/components/ui/misc';
+import { RepCommissions } from './RepCommissions';
 import { CommercialCharts, Metrics, PeriodFilter } from '@/features/commercial/parts';
 import { useCommercialPeriod } from '@/features/commercial/usePeriod';
 
@@ -37,11 +39,23 @@ export function RepDashboard({ storeId }: { storeId: string }) {
 }
 
 export function RepPerformance({ storeId }: { storeId: string }) {
+  const [params, setParams] = useSearchParams();
+  const tab = params.get('aba') === 'comissoes' ? 'comissoes' : 'comercial';
+  return (
+    <>
+      <PageHeader title="Meu Desempenho" />
+      <Segmented ariaLabel="Seção" className="mb-4" value={tab} onChange={(v) => setParams({ aba: v }, { replace: true })}
+        options={[{ value: 'comercial', label: 'Comercial' }, { value: 'comissoes', label: 'Minhas comissões' }]} />
+      {tab === 'comissoes' ? <RepCommissions storeId={storeId} /> : <RepCommercial storeId={storeId} />}
+    </>
+  );
+}
+
+function RepCommercial({ storeId }: { storeId: string }) {
   const period = useCommercialPeriod();
   const { data: d, error, refetch } = useRepDashboard(storeId, period.from, period.to);
   return (
     <>
-      <PageHeader title="Meu Desempenho" />
       <div className="mb-4"><PeriodFilter period={period} /></div>
       {error ? <Card><ErrorState error={error} onRetry={() => refetch()} /></Card> : !d ? <Spinner /> : (
         <div className="space-y-4">
