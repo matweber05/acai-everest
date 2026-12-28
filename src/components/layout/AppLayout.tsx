@@ -6,6 +6,8 @@ import {
   MessageCircle, ReceiptText, Settings, TrendingUp, Inbox, Briefcase, ClipboardList, Wallet, Landmark, ShoppingCart, Truck, Users, X, History, Percent,
 } from 'lucide-react';
 import { NotificationBell } from '@/components/NotificationBell';
+import { isUnread, useSeen } from '@/features/whatsapp/unread';
+import { WaNotifier } from '@/features/whatsapp/WaNotifier';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/contexts/AuthContext';
 import { useQuickActions } from '@/contexts/QuickActions';
@@ -66,6 +68,8 @@ function NavItems({ onNavigate }: { onNavigate?: () => void }) {
   // também marca como incompletas as conversas abandonadas
   const { data: wa } = useWaOverview(store?.id ?? '', isAdmin);
   const waiting = wa?.conversations.filter((c) => !c.is_test && c.mode === 'human' && !c.assigned_to && !c.opted_out_at).length ?? 0;
+  const seen = useSeen(store?.id ?? '');
+  const unread = wa?.conversations.filter((c) => isUnread(c, seen)).length ?? 0;
   const { data: orders = [] } = useOrders('staff', store?.id ?? '', isAdmin);
   const pendingOrders = orders.filter((o) => o.status === 'PENDING_APPROVAL').length;
   const dueCount = receivables.filter((r) => ['overdue', 'today'].includes(dueStatus(r.due_date))).length;
@@ -86,7 +90,8 @@ function NavItems({ onNavigate }: { onNavigate?: () => void }) {
           {n.label}
           {n.to === '/pedidos' && pendingOrders > 0 && <span className="ml-auto rounded-full bg-mango-400 px-1.5 py-0.5 text-[11px] font-bold leading-none text-acai-950" title="Aguardando aprovação">{pendingOrders}</span>}
           {n.to === '/leads' && newLeads > 0 && <span className="ml-auto rounded-full bg-mango-400 px-1.5 py-0.5 text-[11px] font-bold leading-none text-acai-950" title="Leads novos">{newLeads}</span>}
-          {n.to === '/whatsapp' && waiting > 0 && <span className="ml-auto rounded-full bg-mango-400 px-1.5 py-0.5 text-[11px] font-bold leading-none text-acai-950" title="Aguardando atendimento humano">{waiting}</span>}
+          {n.to === '/whatsapp' && unread > 0 && <span className="ml-auto rounded-full bg-[#25d366] px-1.5 py-0.5 text-[11px] font-bold leading-none text-acai-950" title="Mensagens não lidas">{unread}</span>}
+          {n.to === '/whatsapp' && !unread && waiting > 0 && <span className="ml-auto rounded-full bg-mango-400 px-1.5 py-0.5 text-[11px] font-bold leading-none text-acai-950" title="Aguardando atendimento humano">{waiting}</span>}
           {n.to === '/clientes' && dueCount > 0 && <span className="ml-auto rounded-full bg-red-500 px-1.5 py-0.5 text-[11px] font-bold leading-none text-white" title="Pagamentos atrasados ou vencendo hoje">{dueCount}</span>}
         </NavLink>
       ))}
@@ -172,6 +177,7 @@ export function AppLayout() {
   const location = useLocation();
   const { openMovement } = useQuickActions();
   const navigate = useNavigate();
+  const { isAdmin, memberships } = useAuth();
 
   const bottom = [
     { to: '/', label: 'Início', icon: LayoutDashboard, end: true },
@@ -261,6 +267,7 @@ export function AppLayout() {
         </D.Portal>
       </D.Root>
 
+      {(isAdmin || memberships.some((m) => m.role === 'admin')) && <WaNotifier />}
       <QuickSheet open={quickOpen} onOpenChange={setQuickOpen} />
     </div>
   );

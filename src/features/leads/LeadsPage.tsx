@@ -22,7 +22,7 @@ import { Pagination, Table, TBody, TD, TH, THead, TR, usePagination } from '@/co
 import { ConvertLeadDialog } from './ConvertLeadDialog';
 import { LeadHistory } from './LeadHistory';
 import { NewLeadDialog } from './NewLeadDialog';
-import { fmtPhone, leadPlace, waLink } from './shared';
+import { fmtPhone, leadPlace } from './shared';
 import type { B2BLead, LeadStatus, WaSource } from '@/types/db';
 
 const TONE: Record<LeadStatus, Tone> = { new: 'warning', contacted: 'info', qualified: 'acai', waiting: 'info', won: 'success', lost: 'neutral' };
@@ -202,7 +202,6 @@ function LeadDialog({ lead, onClose, onConvert }: { lead: B2BLead; onClose: () =
       footer={<><Button variant="secondary" onClick={onClose}>Fechar</Button><Button onClick={onSave} loading={save.isPending} disabled={!dirty}>Salvar</Button></>}>
       <div className="space-y-5">
         <div className="flex flex-wrap gap-2">
-          <a href={waLink(lead)} target="_blank" rel="noopener noreferrer"><Button variant="success" size="sm"><MessageCircle className="h-4 w-4" />Chamar no WhatsApp</Button></a>
           {lead.store_id && !lead.is_test && <StartConversationButton storeId={lead.store_id} initial={{ phone: lead.whatsapp, name: lead.contact_name, company: lead.business_name, leadId: lead.id }} />}
           {lead.email && <a href={`mailto:${lead.email}`}><Button variant="secondary" size="sm"><Mail className="h-4 w-4" />Enviar e-mail</Button></a>}
           {lead.customer_id ? <CustomerLink id={lead.customer_id} />
@@ -312,8 +311,12 @@ function Board({ rows, repName, onOpen, onConvert }: { rows: B2BLead[]; repName:
                     {l.internal_note && <span className="mt-2 block line-clamp-2 rounded-lg bg-surface px-2 py-1 text-[12px] text-ink-muted">{l.internal_note}</span>}
                   </button>
                   <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-line pt-2">
-                    <a href={waLink(l)} target="_blank" rel="noopener noreferrer" aria-label={`WhatsApp de ${l.contact_name}`}
-                      className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-leaf-100 text-leaf-700 hover:bg-leaf-300"><MessageCircle className="h-4 w-4" /></a>
+                    {l.store_id && !l.is_test && (
+                      <StartConversationButton storeId={l.store_id} initial={{ phone: l.whatsapp, name: l.contact_name, company: l.business_name, leadId: l.id }}
+                        aria-label={`WhatsApp de ${l.contact_name}`} variant="ghost" className="!h-7 !w-7 shrink-0 !px-0 bg-leaf-100 !text-leaf-700 hover:!bg-leaf-300">
+                        <MessageCircle className="h-4 w-4" />
+                      </StartConversationButton>
+                    )}
                     <Select aria-label={`Mover ${l.business_name} para`} className="h-7 min-w-0 basis-full !rounded-lg !py-0 !pl-2 !pr-7 text-[12px] [background-position:right_0.4rem_center]" value={l.status} onChange={(e) => moveTo(l, e.target.value as LeadStatus)}>
                       {STATUSES.map((x) => <option key={x} value={x}>{LEAD_STATUS_LABEL[x]}</option>)}
                     </Select>

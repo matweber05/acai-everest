@@ -7,7 +7,9 @@ import { cn } from '@/lib/utils';
 import { Badge, type Tone } from '@/components/ui/badge';
 import { ErrorState, Segmented, Spinner } from '@/components/ui/misc';
 import type { WaOverview } from '@/types/db';
-import { ChatList, chatTitle } from './ChatList';
+import { AlertSettings } from './AlertSettings';
+import { ChatList } from './ChatList';
+import { chatTitle } from './chatTitle';
 import { ConnectionTab } from './ConnectionTab';
 import { ConversationView } from './ConversationView';
 import { NewConversationDialog } from './NewConversationDialog';
@@ -36,7 +38,10 @@ export default function WhatsAppPage() {
           {data && <Badge tone={STATUS[data.status].tone}>{STATUS[data.status].label}</Badge>}
           {data && !data.settings.enabled && <Badge>Respostas automáticas desligadas</Badge>}
         </div>
+        <div className="flex flex-wrap items-center gap-2">
+        <AlertSettings />
         <Segmented ariaLabel="Seção" value={tab} onChange={setTab} options={[{ value: 'conversas', label: 'Conversas' }, { value: 'simulador', label: 'Simulador' }, { value: 'configuracao', label: 'Configuração' }]} />
+        </div>
       </div>
       {starting && <NewConversationDialog storeId={storeId} onClose={() => setStarting(false)} onDone={(id) => { setTab('conversas'); setParams({ conversa: id }); }} />}
       {error ? <ErrorState error={error} onRetry={() => refetch()} /> : isLoading || !data ? <Spinner /> : tab === 'simulador' ? (
@@ -46,7 +51,7 @@ export default function WhatsAppPage() {
       ) : (
         <div className="flex h-[calc(100dvh-13rem)] min-h-[420px] overflow-hidden rounded-xl border border-line bg-white shadow-card lg:h-[calc(100dvh-9.5rem)]">
           <div className={cn('min-h-0 w-full flex-col border-r border-black/10 lg:flex lg:w-[360px] lg:shrink-0', openId ? 'hidden' : 'flex')}>
-            <ChatList rows={all} openId={openId} onOpen={(id) => setParams({ conversa: id })} onNew={() => setStarting(true)} />
+            <ChatList storeId={storeId} rows={all} openId={openId} onOpen={(id) => setParams({ conversa: id })} onNew={() => setStarting(true)} />
           </div>
           {openId ? (
             // no celular o chat toma a tela inteira, como no aplicativo

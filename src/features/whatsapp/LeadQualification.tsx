@@ -2,7 +2,7 @@ import { useWaOverview } from '@/lib/api';
 import { formatDateTime } from '@/lib/format';
 import { PRODUCT_INTEREST_LABEL, PURCHASE_FREQUENCY_LABEL, PURCHASE_RANGE_LABEL, QUALIFICATION_LABEL } from '@/lib/labels';
 import type { B2BLead } from '@/types/db';
-import { chatTitle } from './ChatList';
+import { chatTitle } from './chatTitle';
 import { ConversationView } from './ConversationView';
 
 /** Respostas da pré-qualificação e a conversa, dentro do lead. */

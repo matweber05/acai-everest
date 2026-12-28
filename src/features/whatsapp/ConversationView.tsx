@@ -1,4 +1,4 @@
-import { useState, type DragEvent } from 'react';
+import { useEffect, useState, type DragEvent } from 'react';
 import { ArrowLeft, Bot, FileText, Info, UserRound, X } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -17,6 +17,7 @@ import { Composer, type MediaToSend } from './Composer';
 import { fileProblem } from './media';
 import { ChatScroll } from './MessageList';
 import { NewConversationDialog } from './NewConversationDialog';
+import { markSeen, useSeen } from './unread';
 import { WindowStatus } from './WindowStatus';
 
 const headerButton = 'grid h-10 w-10 shrink-0 place-items-center rounded-full text-[#54656f] hover:bg-black/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-acai-400';
@@ -32,6 +33,15 @@ export function ConversationView({ storeId, id, title, onBack }: { storeId: stri
   const [templating, setTemplating] = useState(false);
   const [info, setInfo] = useState(false);
   const [file, setFile] = useState<File | null>(null);
+  // com a conversa na tela, o que chegou está lido
+  const lastInbound = data?.conversation.last_inbound_at ?? null;
+  const seen = useSeen(storeId);
+  useEffect(() => {
+    const mark = () => { if (!document.hidden) markSeen(storeId, id, lastInbound); };
+    mark();
+    document.addEventListener('visibilitychange', mark);
+    return () => document.removeEventListener('visibilitychange', mark);
+  }, [storeId, id, lastInbound, seen]);
   if (error) return <div className="flex-1"><ErrorState error={error} />{onBack && <div className="text-center"><Button variant="secondary" onClick={onBack}>Voltar</Button></div>}</div>;
   if (isLoading || !data) return <div className="grid flex-1 place-items-center"><Spinner /></div>;
   const c = data.conversation;

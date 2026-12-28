@@ -289,6 +289,7 @@ export const useWaOverview = (storeId: string, enabled = true) =>
     queryKey: ['wa-overview', storeId],
     enabled: enabled && !!storeId,
     refetchInterval: 8_000,
+    refetchIntervalInBackground: true, // o aviso de mensagem nova precisa chegar com a aba em segundo plano
     queryFn: () => unwrap<WaOverview>(supabase.rpc('admin_wa_overview', { p_store: storeId })),
   });
 

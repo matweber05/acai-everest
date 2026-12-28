@@ -7,10 +7,11 @@ import { Select } from '@/components/ui/form';
 import { SearchInput } from '@/components/ui/misc';
 import type { WaConversationRow } from '@/types/db';
 import { Avatar } from './Avatar';
+import { chatTitle } from './chatTitle';
 import { preview } from './media';
 import { dayLabel } from './MessageList';
+import { isUnread, useSeen } from './unread';
 
-export const chatTitle = (c: WaConversationRow) => c.business_name || c.contact_name || c.profile_name || c.wa_id;
 const when = (iso: string) => (dayLabel(iso) === 'Hoje' ? new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : dayLabel(iso));
 /** Esperando resposta da equipe. */
 const waiting = (c: WaConversationRow) => c.mode === 'human' && c.last_direction === 'in' && !c.opted_out_at;
@@ -18,7 +19,8 @@ const waiting = (c: WaConversationRow) => c.mode === 'human' && c.last_direction
 type Filter = 'all' | 'waiting' | 'team' | 'bot';
 const FILTERS: [Filter, string][] = [['all', 'Todas'], ['waiting', 'Aguardando'], ['team', 'Com a equipe'], ['bot', 'Com o bot']];
 
-export function ChatList({ rows: all, openId, onOpen, onNew }: { rows: WaConversationRow[]; openId: string | null; onOpen: (id: string) => void; onNew: () => void }) {
+export function ChatList({ storeId, rows: all, openId, onOpen, onNew }: { storeId: string; rows: WaConversationRow[]; openId: string | null; onOpen: (id: string) => void; onNew: () => void }) {
+  const seen = useSeen(storeId);
   const [q, setQ] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
   const [qualification, setQualification] = useState('');
@@ -65,12 +67,13 @@ export function ChatList({ rows: all, openId, onOpen, onNew }: { rows: WaConvers
                 <Avatar name={chatTitle(c)} />
                 <span className="min-w-0 flex-1 border-b border-black/5 py-2.5">
                   <span className="flex items-baseline justify-between gap-2">
-                    <span className="truncate text-[15.5px] text-[#111b21]">{chatTitle(c)}</span>
-                    <span className={cn('shrink-0 text-[11.5px]', waiting(c) ? 'font-semibold text-[#00a884]' : 'text-[#667781]')}>{when(c.updated_at)}</span>
+                    <span className={cn('truncate text-[15.5px] text-[#111b21]', isUnread(c, seen) && 'font-bold')}>{chatTitle(c)}</span>
+                    <span className={cn('shrink-0 text-[11.5px]', waiting(c) || isUnread(c, seen) ? 'font-semibold text-[#00a884]' : 'text-[#667781]')}>{when(c.updated_at)}</span>
                   </span>
                   <span className="flex items-center justify-between gap-2">
                     <span className="truncate text-[13px] text-[#667781]">{c.last_direction === 'out' ? '✓ ' : ''}{preview(c.last_message)}</span>
-                    {waiting(c) && <span className="h-3 w-3 shrink-0 rounded-full bg-[#25d366]" aria-label="Aguardando resposta" />}
+                    {isUnread(c, seen) ? <span className="shrink-0 rounded-full bg-[#25d366] px-2 py-0.5 text-[10.5px] font-bold text-white">nova</span>
+                      : waiting(c) && <span className="h-3 w-3 shrink-0 rounded-full bg-[#25d366]" aria-label="Aguardando resposta" />}
                   </span>
                   <span className="mt-1 flex flex-wrap gap-1">
                     <Badge tone={QUALIFICATION_TONE[c.qualification_status]}>{QUALIFICATION_LABEL[c.qualification_status]}</Badge>

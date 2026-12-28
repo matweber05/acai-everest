@@ -2,6 +2,7 @@
 import { createHmac } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { parseTemplates, parseWebhook, toGraphMessage, validSignature } from '../../supabase/functions/_shared/meta';
+import { arrivals, isUnread, snapshot } from '../features/whatsapp/unread';
 import { readEnv } from '../../supabase/functions/_shared/runtime';
 import { handleWebhook } from '../../supabase/functions/_shared/webhook';
 
@@ -124,5 +125,22 @@ describe('anexos', () => {
     expect(toGraphMessage({ ...base, media: { ...media, kind: 'audio', mime: 'audio/ogg', voice: true } }, 'M1')).toMatchObject({ type: 'audio', audio: { id: 'M1', voice: true } });
     expect(toGraphMessage({ ...base, media: { ...media, kind: 'document', mime: 'application/pdf', caption: 'Segue' } }, 'M2'))
       .toMatchObject({ type: 'document', document: { id: 'M2', caption: 'Segue', filename: 'catalogo.pdf' } });
+  });
+});
+
+describe('não lidas', () => {
+  const row = (id: string, last: string | null, is_test = false) => ({ id, is_test, last_inbound_at: last });
+  it('avisa só o que chegou depois da leitura anterior', () => {
+    const first = [row('a', '2026-12-28T10:00:00+00:00'), row('b', null)];
+    expect(arrivals(undefined, first)).toEqual([]);
+    const next = [row('a', '2026-12-28T10:00:00+00:00'), row('b', '2026-12-28T10:05:00+00:00'), row('c', '2026-12-28T10:06:00+00:00'), row('t', '2026-12-28T10:07:00+00:00', true)];
+    expect(arrivals(snapshot(first), next).map((c) => c.id)).toEqual(['b', 'c']);
+  });
+  it('não lida é a mensagem mais nova que a última vista', () => {
+    const c = row('a', '2026-12-28T10:00:00.5+00:00');
+    expect(isUnread(c, null)).toBe(false);
+    expect(isUnread(c, {})).toBe(true);
+    expect(isUnread(c, { a: c.last_inbound_at! })).toBe(false);
+    expect(isUnread(c, { a: '2026-12-28T09:00:00+00:00' })).toBe(true);
   });
 });
