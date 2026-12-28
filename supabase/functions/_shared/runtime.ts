@@ -4,7 +4,7 @@ import { DEFAULT_GRAPH_VERSION, toGraphMessage, type InboundMedia, type Outbound
 export interface Env {
   supabaseUrl: string; serviceKey: string; anonKey: string;
   appSecret: string; verifyToken: string; accessToken: string; phoneNumberId: string; wabaId: string;
-  graphVersion: string; graphBaseUrl: string; storeId: string | null;
+  graphVersion: string; graphBaseUrl: string; storeId: string | null; workerSecret: string;
 }
 
 export function readEnv(get: (k: string) => string | undefined): Env {
@@ -15,7 +15,7 @@ export function readEnv(get: (k: string) => string | undefined): Env {
     phoneNumberId: v('WHATSAPP_PHONE_NUMBER_ID'), wabaId: v('WHATSAPP_BUSINESS_ACCOUNT_ID'),
     graphVersion: v('WHATSAPP_GRAPH_VERSION') || DEFAULT_GRAPH_VERSION,
     graphBaseUrl: v('WHATSAPP_GRAPH_BASE_URL') || 'https://graph.facebook.com',
-    storeId: v('WHATSAPP_STORE_ID') || null,
+    storeId: v('WHATSAPP_STORE_ID') || null, workerSecret: v('FOLLOWUP_WORKER_SECRET'),
   };
 }
 

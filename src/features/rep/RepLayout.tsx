@@ -1,10 +1,11 @@
 import { NavLink, Navigate, useLocation } from 'react-router-dom';
-import { ClipboardList, Inbox, LayoutDashboard, TrendingUp, UserRound, Users } from 'lucide-react';
+import { ClipboardList, Inbox, LayoutDashboard, TrendingUp, Repeat, UserRound, Users } from 'lucide-react';
 import { Brand, Greeting, UserBox } from '@/components/layout/AppLayout';
 import { NotificationBell } from '@/components/NotificationBell';
 import { PageHeader } from '@/components/ui/misc';
 import { ProfileTab } from '@/features/settings/ProfileTab';
 import { useStore } from '@/contexts/AuthContext';
+import { RepFollowUp } from './RepFollowUp';
 import { RepDashboard, RepPerformance } from './RepDashboard';
 import { RepLeadsPage } from './RepLeadsPage';
 import { RepOrdersPage } from './RepOrdersPage';
@@ -15,6 +16,7 @@ const NAV = [
   { to: '/', label: 'Dashboard', short: 'Início', icon: LayoutDashboard },
   { to: '/leads', label: 'Meus Leads', short: 'Leads', icon: Inbox },
   { to: '/carteira', label: 'Minha Carteira', short: 'Carteira', icon: Users },
+  { to: '/follow-up', label: 'Follow-ups', short: 'Follow', icon: Repeat },
   { to: '/pedidos', label: 'Meus Pedidos', short: 'Pedidos', icon: ClipboardList },
   { to: '/desempenho', label: 'Meu Desempenho', short: 'Resultados', icon: TrendingUp },
   { to: '/perfil', label: 'Perfil', short: 'Perfil', icon: UserRound },
@@ -57,6 +59,7 @@ export function RepLayout() {
           <NotificationBell className="text-ink-soft hover:bg-white" />
         </div>
         {pathname === '/pedidos' ? <RepOrdersPage key={storeId} storeId={storeId} />
+          : pathname === '/follow-up' ? <RepFollowUp key={storeId} storeId={storeId} />
           : pathname === '/leads' ? <RepLeadsPage key={storeId} storeId={storeId} />
           : pathname === '/carteira' ? <RepWalletPage key={storeId} storeId={storeId} />
           : pathname === '/desempenho' ? <RepPerformance key={storeId} storeId={storeId} />
@@ -70,7 +73,7 @@ export function RepLayout() {
           ) : <RepDashboard key={storeId} storeId={storeId} />}
       </main>
 
-      <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-6 border-t border-line bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden" aria-label="Navegação rápida">
+      <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-7 border-t border-line bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden" aria-label="Navegação rápida">
         {NAV.map((n) => (
           <NavLink key={n.to} to={n.to} end
             className={({ isActive }) => cn('flex flex-col items-center gap-0.5 py-2 text-[10.5px] font-medium', isActive ? 'text-acai-700' : 'text-ink-soft')}>

@@ -39,6 +39,8 @@ Funções `admin_*` exigem administrador da loja; `rep_*` exigem representante a
 
 Pré-qualificação de leads pela Cloud API: motor no banco, duas Edge Functions finas. Ver [`WHATSAPP.md`](WHATSAPP.md).
 
+Follow-up automático: cadências no banco, chamadas a cada minuto pela função `followup-worker`. Ver [`FOLLOW_UP.md`](FOLLOW_UP.md).
+
 ## Modelo de estoque
 
 | Item | Modelo | Como baixa |

@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { parseTemplates, parseWebhook, toGraphMessage, validSignature } from '../../supabase/functions/_shared/meta';
 import { arrivals, isUnread, snapshot } from '../features/whatsapp/unread';
 import { readEnv } from '../../supabase/functions/_shared/runtime';
+import { handleWorker } from '../../supabase/functions/_shared/worker';
 import { handleWebhook } from '../../supabase/functions/_shared/webhook';
 
 const payload = (value: Record<string, unknown>, phoneId = 'PN1') => ({
@@ -142,5 +143,19 @@ describe('não lidas', () => {
     expect(isUnread(c, {})).toBe(true);
     expect(isUnread(c, { a: c.last_inbound_at! })).toBe(false);
     expect(isUnread(c, { a: '2026-12-28T09:00:00+00:00' })).toBe(true);
+  });
+});
+
+describe('agendador de follow-up', () => {
+  const call = (secret: string, header?: string, method = 'POST') => handleWorker(
+    new Request('https://x/worker', { method, headers: header ? { 'x-worker-secret': header } : {} }),
+    readEnv((k) => ({ FOLLOWUP_WORKER_SECRET: secret })[k]));
+  const secret = 'um-segredo-bem-longo-de-teste-0001';
+  it('só atende com o segredo certo', async () => {
+    expect((await call('', 'x')).status).toBe(503);
+    expect((await call('curto', 'curto')).status).toBe(503);
+    expect((await call(secret)).status).toBe(401);
+    expect((await call(secret, `${secret}x`)).status).toBe(401);
+    expect((await call(secret, secret, 'GET')).status).toBe(405);
   });
 });

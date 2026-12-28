@@ -7,3 +7,7 @@ verify_jwt = false
 
 [functions.whatsapp-admin]
 verify_jwt = true
+
+# chamada pelo agendador do banco, autenticada por segredo próprio
+[functions.followup-worker]
+verify_jwt = false

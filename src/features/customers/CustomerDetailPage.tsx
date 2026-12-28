@@ -16,6 +16,7 @@ import { Badge } from '@/components/ui/badge';
 import { ConfirmDialog } from '@/components/ui/confirm';
 import { EmptyState, ErrorState, Spinner } from '@/components/ui/misc';
 import { Pagination, Table, TBody, TD, TH, THead, TR } from '@/components/ui/table';
+import { ContactFollowUp } from '@/features/followup/ContactFollowUp';
 import { StartConversationButton } from '@/features/whatsapp/StartConversationButton';
 import { CustomerFormDialog } from './CustomerFormDialog';
 
@@ -76,6 +77,8 @@ export default function CustomerDetailPage() {
           <Card key={k} className={k === 'A receber' && c.overdue_amount > 0 ? 'border-red-300 bg-red-50/40' : undefined}><CardBody><div className="text-[12.5px] text-ink-muted">{k}</div><div className="mt-1 text-xl font-bold tabular text-acai-900">{v}</div>{hint && <div className={`text-[12px] ${k === 'A receber' && c.overdue_amount > 0 ? 'font-semibold text-red-700' : 'text-ink-muted'}`}>{hint}</div>}</CardBody></Card>
         ))}
       </div>
+
+      {isAdmin && <div className="mb-5"><ContactFollowUp storeId={storeId} customerId={c.id} /></div>}
 
       <div className="grid gap-5 lg:grid-cols-3">
         <Card className="lg:col-span-2">

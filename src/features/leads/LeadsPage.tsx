@@ -9,6 +9,7 @@ import { downloadCSV } from '@/lib/csv';
 import { errorMessage } from '@/lib/errors';
 import { formatDate, formatDateTime, formatDocument } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import { ContactFollowUp } from '@/features/followup/ContactFollowUp';
 import { StartConversationButton } from '@/features/whatsapp/StartConversationButton';
 import { LeadQualification } from '@/features/whatsapp/LeadQualification';
 import { PRODUCT_INTEREST_LABEL, WA_SOURCE_LABEL, PURCHASE_FREQUENCY_LABEL, PURCHASE_RANGE_LABEL, QUALIFICATION_LABEL, QUALIFICATION_TONE, LEAD_HAS_BUSINESS_LABEL, LEAD_ORIGIN_LABEL, LEAD_SEGMENT_LABEL, LEAD_STATUS_LABEL, LEAD_VOLUME_LABEL } from '@/lib/labels';
@@ -220,6 +221,7 @@ function LeadDialog({ lead, onClose, onConvert }: { lead: B2BLead; onClose: () =
         </dl>
         {lead.message && <div className="rounded-xl bg-surface p-3 text-sm"><p className="mb-1 text-[12px] font-medium text-ink-muted">Mensagem / informações do contato</p><p className="whitespace-pre-wrap break-words">{lead.message}</p></div>}
         {(lead.origin === 'whatsapp' || lead.qualification_status) && <LeadQualification lead={lead} />}
+        {lead.store_id && !lead.is_test && <ContactFollowUp storeId={lead.store_id} leadId={lead.id} />}
         <div className="grid gap-4 border-t border-line pt-4">
           {lead.store_id && (
             <Field label="Representante responsável" hint={lead.assigned_at ? `Atribuído em ${formatDateTime(lead.assigned_at)}` : undefined}>
