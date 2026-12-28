@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import * as D from '@radix-ui/react-dialog';
 import {
@@ -46,12 +46,23 @@ export function Greeting() {
   return <div className="text-[15px] font-semibold text-ink">{saudacao}{nome ? `, ${nome}` : ''}!</div>;
 }
 
+const watchOnline = (onChange: () => void) => {
+  window.addEventListener('online', onChange);
+  window.addEventListener('offline', onChange);
+  return () => { window.removeEventListener('online', onChange); window.removeEventListener('offline', onChange); };
+};
+
 export function Brand({ compact, subtitle = 'Gestão da loja' }: { compact?: boolean; subtitle?: string }) {
-  const { store } = useAuth();
+  const { store, session } = useAuth();
+  const online = useSyncExternalStore(watchOnline, () => navigator.onLine) && !!session;
   const logoUrl = store?.logo_path ? supabase.storage.from('store-assets').getPublicUrl(store.logo_path).data.publicUrl : '/brand/logo-mark.png';
   return (
     <div className="flex items-center gap-3">
-      <img src={logoUrl} alt={store?.name ?? 'Açaí Everest'} className={cn('rounded-xl object-cover ring-1 ring-white/15', compact ? 'h-9 w-9' : 'h-11 w-11')} />
+      <span className="relative shrink-0">
+        <img src={logoUrl} alt={store?.name ?? 'Açaí Everest'} className={cn('block rounded-xl object-cover ring-1 ring-white/15', compact ? 'h-9 w-9' : 'h-11 w-11')} />
+        <span role="status" aria-label={online ? 'Online' : 'Sem conexão'} title={online ? 'Online' : 'Sem conexão'}
+          className={cn('absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full ring-2 ring-acai-900', online ? 'bg-green-500' : 'bg-gray-400')} />
+      </span>
       <div className="min-w-0 leading-tight">
         <div className="truncate text-[15px] font-bold text-white">{store?.name ?? 'Açaí Everest'}</div>
         <div className="text-[11.5px] font-medium uppercase tracking-wider text-acai-200">{subtitle}</div>
