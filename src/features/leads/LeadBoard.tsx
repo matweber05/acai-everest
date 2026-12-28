@@ -57,7 +57,7 @@ export function LeadBoard({ rows, onOpen, onMove, whatsapp, ownerName, targets =
   const dragged = rows.find((r) => r.id === dragId);
 
   return (
-    <div className="flex snap-x gap-3 overflow-x-auto p-4 pb-5" role="list" aria-label="Quadro de leads">
+    <div className="flex snap-x scroll-px-4 gap-3 overflow-x-auto p-4 pb-5" role="list" aria-label="Quadro de leads">
       {STATUSES.map((st) => {
         const items = rows.filter((l) => l.status === st);
         return (
