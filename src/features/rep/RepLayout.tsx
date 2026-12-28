@@ -53,7 +53,7 @@ export function RepLayout() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-7xl px-4 pb-28 pt-5 sm:px-6 lg:px-8 lg:pb-12 lg:pt-6">
+      <main className={cn('mx-auto px-4 pb-28 pt-5 sm:px-6 lg:px-8 lg:pb-12 lg:pt-6', pathname === '/leads' ? 'max-w-[112rem]' : 'max-w-7xl')}>
         <div className="mb-3 hidden items-center justify-between lg:flex">
           <Greeting />
           <NotificationBell className="text-ink-soft hover:bg-white" />

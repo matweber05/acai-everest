@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Download, Inbox, KanbanSquare, List, Mail, MapPin, MessageCircle, Plus, UserCheck, UserPlus } from 'lucide-react';
+import { Download, Inbox, Mail, MessageCircle, Plus, UserCheck, UserPlus } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -8,12 +8,11 @@ import { useCustomer, useLeads, useRepresentatives, useRpc } from '@/lib/api';
 import { downloadCSV } from '@/lib/csv';
 import { errorMessage } from '@/lib/errors';
 import { formatDate, formatDateTime, formatDocument } from '@/lib/format';
-import { cn } from '@/lib/utils';
 import { ContactFollowUp } from '@/features/followup/ContactFollowUp';
 import { StartConversationButton } from '@/features/whatsapp/StartConversationButton';
 import { LeadQualification } from '@/features/whatsapp/LeadQualification';
-import { PRODUCT_INTEREST_LABEL, WA_SOURCE_LABEL, PURCHASE_FREQUENCY_LABEL, PURCHASE_RANGE_LABEL, QUALIFICATION_LABEL, QUALIFICATION_TONE, LEAD_HAS_BUSINESS_LABEL, LEAD_ORIGIN_LABEL, LEAD_SEGMENT_LABEL, LEAD_STATUS_LABEL, LEAD_VOLUME_LABEL } from '@/lib/labels';
-import { Badge, type Tone } from '@/components/ui/badge';
+import { PRODUCT_INTEREST_LABEL, WA_SOURCE_LABEL, PURCHASE_FREQUENCY_LABEL, PURCHASE_RANGE_LABEL, QUALIFICATION_LABEL, LEAD_HAS_BUSINESS_LABEL, LEAD_ORIGIN_LABEL, LEAD_SEGMENT_LABEL, LEAD_STATUS_LABEL, LEAD_VOLUME_LABEL } from '@/lib/labels';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Dialog } from '@/components/ui/dialog';
@@ -21,12 +20,12 @@ import { Field, Select, Textarea } from '@/components/ui/form';
 import { EmptyState, ErrorState, PageHeader, SearchInput, Segmented, Spinner } from '@/components/ui/misc';
 import { Pagination, Table, TBody, TD, TH, THead, TR, usePagination } from '@/components/ui/table';
 import { ConvertLeadDialog } from './ConvertLeadDialog';
+import { LeadBoard, LeadsViewToggle, QualificationBadges } from './LeadBoard';
 import { LeadHistory } from './LeadHistory';
 import { NewLeadDialog } from './NewLeadDialog';
-import { fmtPhone, leadPlace } from './shared';
+import { fmtPhone, LEAD_TONE, leadPlace, useLeadsView } from './shared';
 import type { B2BLead, LeadStatus, WaSource } from '@/types/db';
 
-const TONE: Record<LeadStatus, Tone> = { new: 'warning', contacted: 'info', qualified: 'acai', waiting: 'info', won: 'success', lost: 'neutral' };
 const STATUSES = Object.keys(LEAD_STATUS_LABEL) as LeadStatus[];
 
 export default function LeadsPage() {
@@ -46,8 +45,7 @@ export default function LeadsPage() {
   const [origin, setOrigin] = useState('');
   const [open, setOpen] = useState<B2BLead | null>(null);
   const [convert, setConvert] = useState<Conversion | null>(null);
-  const [view, setViewState] = useState<'kanban' | 'list'>(() => { try { return localStorage.getItem('acai.leadsView') === 'list' ? 'list' : 'kanban'; } catch { return 'kanban'; } });
-  const setView = (v: 'kanban' | 'list') => { setViewState(v); try { localStorage.setItem('acai.leadsView', v); } catch { /* sem armazenamento */ } };
+  const [view, setView] = useLeadsView();
 
   const counts = useMemo(() => {
     const c: Record<string, number> = { all: data.length };
@@ -72,7 +70,7 @@ export default function LeadsPage() {
   return (
     <>
       <PageHeader title="Leads" description="Contatos do site e cadastrados à mão. Distribua entre os representantes e acompanhe o atendimento."
-        actions={<><Segmented ariaLabel="Visualização" value={view} onChange={setView} options={[{ value: 'kanban', label: <span className="inline-flex items-center gap-1.5"><KanbanSquare className="h-4 w-4" />Kanban</span> }, { value: 'list', label: <span className="inline-flex items-center gap-1.5"><List className="h-4 w-4" />Lista</span> }]} /><Button onClick={() => setCreating(true)}><Plus className="h-4 w-4" />Novo lead</Button><Button variant="secondary" disabled={!rows.length} onClick={() => downloadCSV('leads', rows, [
+        actions={<><LeadsViewToggle value={view} onChange={setView} /><Button onClick={() => setCreating(true)}><Plus className="h-4 w-4" />Novo lead</Button><Button variant="secondary" disabled={!rows.length} onClick={() => downloadCSV('leads', rows, [
           { header: 'Recebido em', value: (r: B2BLead) => formatDateTime(r.created_at) }, { header: 'Situação', value: (r) => LEAD_STATUS_LABEL[r.status] },
           { header: 'Responsável', value: (r) => r.contact_name }, { header: 'WhatsApp', value: (r) => fmtPhone(r.whatsapp) }, { header: 'E-mail', value: (r) => r.email },
           { header: 'Estabelecimento', value: (r) => r.business_name }, { header: 'CNPJ', value: (r) => formatDocument(r.cnpj) }, { header: 'Segmento', value: (r) => (r.segment ? LEAD_SEGMENT_LABEL[r.segment] : '') },
@@ -131,7 +129,7 @@ export default function LeadsPage() {
                     <TD className="hidden md:table-cell"><div>{l.contact_name}</div><div className="text-[12px] text-ink-muted">{fmtPhone(l.whatsapp)}</div></TD>
                     <TD className="hidden lg:table-cell">{leadPlace(l) || '—'}</TD>
                     <TD className="hidden lg:table-cell">{l.monthly_volume ? LEAD_VOLUME_LABEL[l.monthly_volume] : '—'}</TD>
-                    <TD><div className="flex flex-wrap gap-1"><Badge tone={TONE[l.status]}>{LEAD_STATUS_LABEL[l.status]}</Badge><QualificationBadges lead={l} /></div></TD>
+                    <TD><div className="flex flex-wrap gap-1"><Badge tone={LEAD_TONE[l.status]}>{LEAD_STATUS_LABEL[l.status]}</Badge><QualificationBadges lead={l} /></div></TD>
                   </TR>
                 ))}
               </TBody>
@@ -143,16 +141,6 @@ export default function LeadsPage() {
       {open && <LeadDialog key={open.id} lead={data.find((l) => l.id === open.id) ?? open} onClose={() => setOpen(null)} onConvert={(c) => { setOpen(null); setConvert(c); }} />}
       {creating && <NewLeadDialog storeId={storeId} reps={reps} onClose={() => setCreating(false)} />}
       {convert && <ConvertLeadDialog key={convert.lead.id} {...convert} onClose={() => setConvert(null)} />}
-    </>
-  );
-}
-
-function QualificationBadges({ lead }: { lead: B2BLead }) {
-  return (
-    <>
-      {lead.is_test && <Badge tone="danger">Teste</Badge>}
-      {lead.qualification_status && <Badge tone={QUALIFICATION_TONE[lead.qualification_status]}>{QUALIFICATION_LABEL[lead.qualification_status]}</Badge>}
-      {lead.out_of_coverage && <Badge tone="warning">Fora da área</Badge>}
     </>
   );
 }
@@ -246,21 +234,10 @@ function LeadDialog({ lead, onClose, onConvert }: { lead: B2BLead; onClose: () =
   );
 }
 
-const COLUMN_TONE: Record<LeadStatus, string> = {
-  new: 'border-t-mango-400', contacted: 'border-t-turq-400', qualified: 'border-t-acai-500', waiting: 'border-t-mango-600', won: 'border-t-leaf-500', lost: 'border-t-gray-300',
-};
-
-function daysAgo(iso: string) {
-  const d = Math.floor((Date.now() - new Date(iso).getTime()) / 86400000);
-  return d <= 0 ? 'hoje' : d === 1 ? 'ontem' : `há ${d} dias`;
-}
-
-/** Quadro por situação. Arraste o cartão para outra coluna (ou use "Mover para" no celular/teclado). */
+/** Quadro do administrador: move o cartão na hora e confirma o cadastro ao converter. */
 function Board({ rows, repName, onOpen, onConvert }: { rows: B2BLead[]; repName: (id: string | null) => string | undefined; onOpen: (l: B2BLead) => void; onConvert: (c: Conversion | null) => void }) {
   const qc = useQueryClient();
   const move = useRpc<{ p_id: string; p_status: string; p_note: string }>('update_b2b_lead');
-  const [dragId, setDragId] = useState<string | null>(null);
-  const [over, setOver] = useState<LeadStatus | null>(null);
 
   const moveTo = (lead: B2BLead, status: LeadStatus) => {
     if (lead.status === status) return;
@@ -280,56 +257,12 @@ function Board({ rows, repName, onOpen, onConvert }: { rows: B2BLead[]; repName:
   };
 
   return (
-    <div className="flex snap-x gap-3 overflow-x-auto p-4 pb-5 xl:grid xl:grid-cols-6 xl:overflow-visible" role="list" aria-label="Quadro de leads">
-      {STATUSES.map((st) => {
-        const items = rows.filter((l) => l.status === st);
-        return (
-          <section key={st} role="listitem" aria-label={`${LEAD_STATUS_LABEL[st]}: ${items.length}`}
-            onDragOver={(e) => { if (dragId) { e.preventDefault(); setOver(st); } }}
-            onDragLeave={() => setOver((o) => (o === st ? null : o))}
-            onDrop={(e) => { e.preventDefault(); const l = rows.find((r) => r.id === dragId); setDragId(null); setOver(null); if (l) moveTo(l, st); }}
-            className={cn('flex min-h-[18rem] w-[17rem] shrink-0 snap-start flex-col rounded-2xl border border-t-4 border-line bg-surface/70 transition-colors xl:w-auto xl:min-w-0', COLUMN_TONE[st], over === st && 'bg-acai-50 ring-2 ring-acai-300')}>
-            <header className="flex items-center justify-between px-3 py-2.5">
-              <h3 className="text-[13px] font-bold text-ink">{LEAD_STATUS_LABEL[st]}</h3>
-              <Badge tone={TONE[st]}>{items.length}</Badge>
-            </header>
-            <ul className="flex flex-1 flex-col gap-2 px-2 pb-2">
-              {items.map((l) => (
-                <li key={l.id} draggable onDragStart={(e) => { setDragId(l.id); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', l.id); }} onDragEnd={() => { setDragId(null); setOver(null); }}
-                  className={cn('cursor-grab rounded-xl border border-line bg-white p-3 shadow-card transition hover:border-acai-300 hover:shadow-pop active:cursor-grabbing', dragId === l.id && 'opacity-40')}>
-                  <button type="button" onClick={() => onOpen(l)} className="block w-full text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-acai-400 rounded-md">
-                    <span className="block text-[14px] font-semibold leading-snug text-ink">{l.business_name}</span>
-                    <span className="mt-0.5 block text-[12.5px] text-ink-muted">{l.contact_name} · {fmtPhone(l.whatsapp)}</span>
-                    <span className="mt-2 flex flex-wrap gap-1.5">
-                      {l.segment && <Badge tone="acai">{LEAD_SEGMENT_LABEL[l.segment]}</Badge>}
-                      {l.monthly_volume && <Badge>{LEAD_VOLUME_LABEL[l.monthly_volume]}</Badge>}
-                      <QualificationBadges lead={l} />
-                      <Badge tone={l.representative_id ? 'info' : 'warning'}>{repName(l.representative_id) ?? 'Sem responsável'}</Badge>
-                    </span>
-                    <span className="mt-2 flex items-center justify-between text-[12px] text-ink-soft">
-                      <span className="inline-flex items-center gap-1"><MapPin className="h-3 w-3" aria-hidden />{leadPlace(l) || '—'}</span>
-                      <span>{daysAgo(l.created_at)}</span>
-                    </span>
-                    {l.internal_note && <span className="mt-2 block line-clamp-2 rounded-lg bg-surface px-2 py-1 text-[12px] text-ink-muted">{l.internal_note}</span>}
-                  </button>
-                  <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-line pt-2">
-                    {l.store_id && !l.is_test && (
-                      <StartConversationButton storeId={l.store_id} initial={{ phone: l.whatsapp, name: l.contact_name, company: l.business_name, leadId: l.id }}
-                        aria-label={`WhatsApp de ${l.contact_name}`} variant="ghost" className="!h-7 !w-7 shrink-0 !px-0 bg-leaf-100 !text-leaf-700 hover:!bg-leaf-300">
-                        <MessageCircle className="h-4 w-4" />
-                      </StartConversationButton>
-                    )}
-                    <Select aria-label={`Mover ${l.business_name} para`} className="h-7 min-w-0 basis-full !rounded-lg !py-0 !pl-2 !pr-7 text-[12px] [background-position:right_0.4rem_center]" value={l.status} onChange={(e) => moveTo(l, e.target.value as LeadStatus)}>
-                      {STATUSES.map((x) => <option key={x} value={x}>{LEAD_STATUS_LABEL[x]}</option>)}
-                    </Select>
-                  </div>
-                </li>
-              ))}
-              {items.length === 0 && <li className="flex flex-1 items-center justify-center rounded-xl border border-dashed border-line px-3 py-8 text-center text-[12.5px] text-ink-soft">Nenhum lead</li>}
-            </ul>
-          </section>
-        );
-      })}
-    </div>
+    <LeadBoard rows={rows} onOpen={onOpen} onMove={moveTo} ownerName={(l) => repName(l.representative_id)}
+      whatsapp={(l) => l.store_id && !l.is_test && (
+        <StartConversationButton storeId={l.store_id} initial={{ phone: l.whatsapp, name: l.contact_name, company: l.business_name, leadId: l.id }}
+          aria-label={`WhatsApp de ${l.contact_name}`} variant="ghost" className="!h-7 !w-7 shrink-0 !px-0 bg-leaf-100 !text-leaf-700 hover:!bg-leaf-300">
+          <MessageCircle className="h-4 w-4" />
+        </StartConversationButton>
+      )} />
   );
 }

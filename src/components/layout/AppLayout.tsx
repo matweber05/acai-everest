@@ -226,7 +226,7 @@ export function AppLayout() {
         </div>
       </div>
 
-      <main id="conteudo" key={location.pathname} className="mx-auto max-w-7xl px-4 pb-28 pt-5 sm:px-6 lg:px-8 lg:pb-12 lg:pt-6">
+      <main id="conteudo" key={location.pathname} className={cn('mx-auto px-4 pb-28 pt-5 sm:px-6 lg:px-8 lg:pb-12 lg:pt-6', location.pathname === '/leads' ? 'max-w-[112rem]' : 'max-w-7xl')}>
         <Outlet />
       </main>
 

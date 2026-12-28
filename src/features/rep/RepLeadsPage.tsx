@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { toast } from 'sonner';
+import { useQueryClient } from '@tanstack/react-query';
 import { Inbox, MessageCircle, Plus, UserPlus } from 'lucide-react';
 import { useRepLeads, useRpc } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
@@ -13,10 +14,11 @@ import { Field, Select } from '@/components/ui/form';
 import { EmptyState, ErrorState, PageHeader, SearchInput, Spinner } from '@/components/ui/misc';
 import { Pagination, Table, TBody, TD, TH, THead, TR, usePagination } from '@/components/ui/table';
 import { ConvertLeadDialog } from '@/features/leads/ConvertLeadDialog';
+import { LeadBoard, LeadsViewToggle } from '@/features/leads/LeadBoard';
 import { LeadForm, leadIncomplete, leadValues } from '@/features/leads/LeadForm';
 import { LeadHistory } from '@/features/leads/LeadHistory';
 import { NewLeadDialog } from '@/features/leads/NewLeadDialog';
-import { fmtPhone, leadPlace, waLink } from '@/features/leads/shared';
+import { fmtPhone, LEAD_TONE, leadPlace, useLeadsView, waLink } from '@/features/leads/shared';
 import type { B2BLead, LeadStatus } from '@/types/db';
 
 const STATUSES = Object.keys(LEAD_STATUS_LABEL) as LeadStatus[];
@@ -29,24 +31,30 @@ export function RepLeadsPage({ storeId }: { storeId: string }) {
   const [creating, setCreating] = useState(false);
   const [convert, setConvert] = useState<B2BLead | null>(null);
 
+  const [view, setView] = useLeadsView();
+
   const t = q.trim().toLowerCase();
-  const rows = data.filter((l) => (!status || l.status === status)
+  const rows = data.filter((l) => (view === 'kanban' || !status || l.status === status)
     && (!t || `${l.business_name} ${l.contact_name} ${l.city ?? ''} ${l.whatsapp}`.toLowerCase().includes(t)));
   const { slice, page, pages, setPage, total } = usePagination(rows);
   const open = data.find((l) => l.id === openId);
 
   return (
     <>
-      <PageHeader title="Meus Leads" actions={<Button onClick={() => setCreating(true)}><Plus className="h-4 w-4" />Novo lead</Button>} />
+      <PageHeader title="Meus Leads" actions={<><LeadsViewToggle value={view} onChange={setView} /><Button onClick={() => setCreating(true)}><Plus className="h-4 w-4" />Novo lead</Button></>} />
       <Card>
         <div className="flex flex-col gap-2 border-b border-line p-4 sm:flex-row">
           <SearchInput className="flex-1" placeholder="Buscar por nome, empresa, cidade ou WhatsApp" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Buscar lead" />
-          <Select className="sm:w-56" value={status} onChange={(e) => setStatus(e.target.value as typeof status)} aria-label="Situação">
-            <option value="">Todas as situações</option>
-            {STATUSES.map((s) => <option key={s} value={s}>{LEAD_STATUS_LABEL[s]} ({data.filter((l) => l.status === s).length})</option>)}
-          </Select>
+          {view === 'list' && (
+            <Select className="sm:w-56" value={status} onChange={(e) => setStatus(e.target.value as typeof status)} aria-label="Situação">
+              <option value="">Todas as situações</option>
+              {STATUSES.map((s) => <option key={s} value={s}>{LEAD_STATUS_LABEL[s]} ({data.filter((l) => l.status === s).length})</option>)}
+            </Select>
+          )}
         </div>
-        {error ? <ErrorState error={error} onRetry={() => refetch()} /> : isLoading ? <Spinner /> : rows.length === 0 ? (
+        {error ? <ErrorState error={error} onRetry={() => refetch()} /> : isLoading ? <Spinner /> : view === 'kanban' && data.length > 0 ? (
+          <Board storeId={storeId} rows={rows} onOpen={(l) => setOpenId(l.id)} onConvert={setConvert} />
+        ) : rows.length === 0 ? (
           <EmptyState icon={<Inbox className="h-7 w-7" />} title={data.length ? 'Nenhum lead encontrado' : 'Você ainda não tem leads'}
             description={data.length ? undefined : 'Cadastre um contato ou aguarde a distribuição pelo administrador.'} />
         ) : (
@@ -62,7 +70,7 @@ export function RepLeadsPage({ storeId }: { storeId: string }) {
                     </TD>
                     <TD className="hidden md:table-cell"><div>{l.contact_name}</div><div className="text-[12px] text-ink-muted">{fmtPhone(l.whatsapp)}</div></TD>
                     <TD className="hidden whitespace-nowrap text-ink-muted lg:table-cell">{formatDate(l.created_at)}</TD>
-                    <TD><Badge tone={l.status === 'won' ? 'success' : l.status === 'lost' ? 'neutral' : 'acai'}>{LEAD_STATUS_LABEL[l.status]}</Badge></TD>
+                    <TD><Badge tone={LEAD_TONE[l.status]}>{LEAD_STATUS_LABEL[l.status]}</Badge></TD>
                   </TR>
                 ))}
               </TBody>
@@ -75,6 +83,37 @@ export function RepLeadsPage({ storeId }: { storeId: string }) {
       {open && <RepLeadDialog key={open.id} storeId={storeId} lead={open} onClose={() => setOpenId(null)} onConvert={() => { setOpenId(null); setConvert(open); }} />}
       {convert && <ConvertLeadDialog key={convert.id} lead={convert} asRep onClose={() => setConvert(null)} />}
     </>
+  );
+}
+
+/** Quadro do representante. Converter passa pelo cadastro do cliente, e quem já é cliente não muda de coluna. */
+function Board({ storeId, rows, onOpen, onConvert }: { storeId: string; rows: B2BLead[]; onOpen: (l: B2BLead) => void; onConvert: (l: B2BLead) => void }) {
+  const qc = useQueryClient();
+  const save = useRpc<Record<string, unknown>>('rep_update_lead');
+
+  const move = (lead: B2BLead, status: LeadStatus) => {
+    if (lead.status === status) return;
+    if (status === 'won') { onConvert(lead); return; }
+    const values = leadValues(lead);
+    // o servidor regrava o cadastro junto com a situação: sem os dados obrigatórios, completa antes
+    if (leadIncomplete(values)) { toast.info('Complete o cadastro do lead para mudar a situação.'); onOpen(lead); return; }
+    const key = ['rep-leads', storeId];
+    const snapshot = qc.getQueryData<B2BLead[]>(key);
+    qc.setQueryData<B2BLead[]>(key, (old) => old?.map((l) => (l.id === lead.id ? { ...l, status } : l)));
+    save.mutate({ p_store: storeId, p_lead: lead.id, p_data: values, p_status: status }, {
+      onSuccess: () => toast.success(`${lead.business_name} → ${LEAD_STATUS_LABEL[status]}`),
+      onError: (e) => { qc.setQueryData(key, snapshot); toast.error(errorMessage(e)); },
+    });
+  };
+
+  return (
+    <LeadBoard rows={rows} onOpen={onOpen} onMove={move} targets={(l) => (l.customer_id ? [] : STATUSES)}
+      whatsapp={(l) => (
+        <a href={waLink(l)} target="_blank" rel="noopener noreferrer" aria-label={`WhatsApp de ${l.contact_name}`}
+          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-leaf-100 text-leaf-700 hover:bg-leaf-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-acai-400">
+          <MessageCircle className="h-4 w-4" />
+        </a>
+      )} />
   );
 }
 
