@@ -3,13 +3,13 @@ import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import * as D from '@radix-ui/react-dialog';
 import {
   ArrowDownToLine, ArrowUpFromLine, BarChart3, Boxes, ChevronDown, LayoutDashboard, LogOut, Menu, Package, Plus,
-  ReceiptText, Settings, TrendingUp, Inbox, Briefcase, ClipboardList, Wallet, Landmark, ShoppingCart, Truck, Users, X, History, Percent,
+  MessageCircle, ReceiptText, Settings, TrendingUp, Inbox, Briefcase, ClipboardList, Wallet, Landmark, ShoppingCart, Truck, Users, X, History, Percent,
 } from 'lucide-react';
 import { NotificationBell } from '@/components/NotificationBell';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/contexts/AuthContext';
 import { useQuickActions } from '@/contexts/QuickActions';
-import { useLeads, useOrders, useReceivables } from '@/lib/api';
+import { useLeads, useOrders, useReceivables, useWaOverview } from '@/lib/api';
 import { dueStatus } from '@/lib/receivables';
 import { ROLE_LABEL } from '@/lib/labels';
 import { cn } from '@/lib/utils';
@@ -23,6 +23,7 @@ const NAV = [
   { to: '/pedidos', label: 'Pedidos', icon: ClipboardList },
   { to: '/clientes', label: 'Clientes', icon: Users },
   { to: '/leads', label: 'Leads', icon: Inbox, adminOnly: true },
+  { to: '/whatsapp', label: 'WhatsApp', icon: MessageCircle, adminOnly: true },
   { to: '/representantes', label: 'Representantes', icon: Briefcase, adminOnly: true },
   { to: '/comercial', label: 'Desempenho comercial', icon: TrendingUp, adminOnly: true },
   { to: '/comissoes', label: 'Comissões', icon: Percent, adminOnly: true },
@@ -62,6 +63,9 @@ function NavItems({ onNavigate }: { onNavigate?: () => void }) {
   // alerta no menu: pagamentos de clientes atrasados ou vencendo hoje
   const { data: leads = [] } = useLeads(isAdmin);
   const newLeads = leads.filter((l) => l.status === 'new').length;
+  // também marca como incompletas as conversas abandonadas
+  const { data: wa } = useWaOverview(store?.id ?? '', isAdmin);
+  const waiting = wa?.conversations.filter((c) => !c.is_test && c.mode === 'human' && !c.assigned_to && !c.opted_out_at).length ?? 0;
   const { data: orders = [] } = useOrders('staff', store?.id ?? '', isAdmin);
   const pendingOrders = orders.filter((o) => o.status === 'PENDING_APPROVAL').length;
   const dueCount = receivables.filter((r) => ['overdue', 'today'].includes(dueStatus(r.due_date))).length;
@@ -82,6 +86,7 @@ function NavItems({ onNavigate }: { onNavigate?: () => void }) {
           {n.label}
           {n.to === '/pedidos' && pendingOrders > 0 && <span className="ml-auto rounded-full bg-mango-400 px-1.5 py-0.5 text-[11px] font-bold leading-none text-acai-950" title="Aguardando aprovação">{pendingOrders}</span>}
           {n.to === '/leads' && newLeads > 0 && <span className="ml-auto rounded-full bg-mango-400 px-1.5 py-0.5 text-[11px] font-bold leading-none text-acai-950" title="Leads novos">{newLeads}</span>}
+          {n.to === '/whatsapp' && waiting > 0 && <span className="ml-auto rounded-full bg-mango-400 px-1.5 py-0.5 text-[11px] font-bold leading-none text-acai-950" title="Aguardando atendimento humano">{waiting}</span>}
           {n.to === '/clientes' && dueCount > 0 && <span className="ml-auto rounded-full bg-red-500 px-1.5 py-0.5 text-[11px] font-bold leading-none text-white" title="Pagamentos atrasados ou vencendo hoje">{dueCount}</span>}
         </NavLink>
       ))}

@@ -4,7 +4,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { supabase } from './supabase';
 import type {
   AdminCommercialMetrics, AppNotification, AuditLog, B2BLead, CommercialMetrics, Category, CustomerSummary, Receivable, Dashboard, Direction, InventoryCount, ProductSale, InventoryCountItem, Lot, MemberRole, Movement, MovementReason, Order, OrderCheck, OrderDetail, OrderProduct, CommercialActivity, RepCustomer, RepOrder, Representative,
-  Expense, Financials, Purchase, PurchaseItem, PurchaseStatus, Recipe, RecipeItem, Sale, SaleReceipt, SaleReturn, SaleItem, SaleStatus, StockPosition, Supplier, Unit,
+  WaConversationDetail, WaLookup, WaOverview, WaTemplate, Expense, Financials, Purchase, PurchaseItem, PurchaseStatus, Recipe, RecipeItem, Sale, SaleReceipt, SaleReturn, SaleItem, SaleStatus, StockPosition, Supplier, Unit,
 } from '@/types/db';
 
 export async function unwrap<T>(p: PromiseLike<{ data: unknown; error: unknown }>): Promise<T> {
@@ -281,6 +281,36 @@ export const useLeads = (enabled: boolean) =>
     enabled,
     refetchInterval: 2 * 60_000,
     queryFn: () => unwrap<B2BLead[]>(supabase.rpc('list_b2b_leads')),
+  });
+
+// ---------- WhatsApp ----------
+export const useWaOverview = (storeId: string, enabled = true) =>
+  useQuery({
+    queryKey: ['wa-overview', storeId],
+    enabled: enabled && !!storeId,
+    refetchInterval: 30_000,
+    queryFn: () => unwrap<WaOverview>(supabase.rpc('admin_wa_overview', { p_store: storeId })),
+  });
+
+export const useWaConversation = (storeId: string, id?: string | null) =>
+  useQuery({
+    queryKey: ['wa-conversation', storeId, id],
+    enabled: !!storeId && !!id,
+    refetchInterval: 15_000,
+    queryFn: () => unwrap<WaConversationDetail>(supabase.rpc('admin_wa_conversation', { p_store: storeId, p_id: id })),
+  });
+
+export const useWaTemplates = (storeId: string) =>
+  useQuery({
+    queryKey: ['wa-templates', storeId],
+    queryFn: () => unwrap<WaTemplate[]>(supabase.rpc('admin_wa_templates', { p_store: storeId })),
+  });
+
+export const useWaLookup = (storeId: string, phone: string, leadId?: string, customerId?: string) =>
+  useQuery({
+    queryKey: ['wa-lookup', storeId, phone, leadId, customerId],
+    enabled: !!storeId && phone.replace(/\D/g, '').length >= 10,
+    queryFn: () => unwrap<WaLookup>(supabase.rpc('admin_wa_lookup', { p_store: storeId, p_phone: phone, p_lead: leadId ?? null, p_customer: customerId ?? null })),
   });
 
 // ---------- comercial (representantes, carteira) ----------

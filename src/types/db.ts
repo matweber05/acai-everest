@@ -408,7 +408,7 @@ export interface B2BLead {
   business_name: string;
   cnpj: string | null;
   // nulos só em leads cadastrados à mão; os do site sempre trazem tudo
-  segment: 'acaiteria' | 'sorveteria' | 'restaurante' | 'lanchonete' | 'mercado' | 'outro' | null;
+  segment: 'acaiteria' | 'sorveteria' | 'restaurante' | 'lanchonete' | 'mercado' | 'cafeteria' | 'distribuidor' | 'outro' | null;
   city: string | null;
   state: string | null;
   has_business: 'operating' | 'planning' | null;
@@ -424,8 +424,60 @@ export interface B2BLead {
   assigned_at: string | null;
   assigned_by: string | null;
   origin: LeadOrigin;
+  // preenchidos pela pré-qualificação do WhatsApp
+  qualification_status: QualificationStatus | null;
+  interested_products: ProductInterest[] | null;
+  monthly_purchase_range: PurchaseRange | null;
+  purchase_frequency: PurchaseFrequency | null;
+  phone_e164: string | null;
+  out_of_coverage: boolean;
+  is_test: boolean;
+  consent_at?: string | null;
+  consent_version?: string | null;
 }
-export type LeadOrigin = 'landing' | 'admin' | 'representative';
+export type LeadOrigin = 'landing' | 'admin' | 'representative' | 'whatsapp';
+
+export type QualificationStatus = 'in_progress' | 'qualified' | 'needs_human' | 'incomplete';
+export type ProductInterest = 'acai_sorvetes' | 'batatas' | 'salgados' | 'polpas' | 'outros' | 'catalogo';
+export type PurchaseRange = 'up_to_500' | '500_1500' | '1500_3000' | '3000_5000' | 'over_5000' | 'unknown';
+export type PurchaseFrequency = 'weekly' | 'biweekly' | 'monthly' | 'occasional' | 'starting' | 'unknown';
+export type WaSource = 'organic' | 'meta_ads' | 'referral' | 'manual';
+
+export interface WaTemplate {
+  name: string; language: string; category: string | null; body: string; header: string | null; footer: string | null;
+  variables: { component: 'header' | 'body'; key: string }[]; supported: boolean;
+}
+export interface WaLookup {
+  valid: boolean;
+  lead?: { id: string; contact_name: string; business_name: string } | null;
+  customer?: { id: string; code: string; name: string; contact_name: string | null } | null;
+  conversation?: { id: string; opted_out: boolean; window_open: boolean } | null;
+  representative_name?: string | null;
+}
+
+export interface WaSettings {
+  enabled: boolean; company_name: string; privacy_policy_url: string | null; privacy_notice_version: string;
+  coverage_areas: string[]; session_timeout_hours: number;
+  last_check_at: string | null; last_check_ok: boolean | null; last_check_detail: string | null;
+  last_webhook_at: string | null; last_success_at: string | null; last_error_at: string | null; last_error: string | null;
+}
+export interface WaConversation {
+  id: string; is_test: boolean; wa_id: string; phone: string | null; profile_name: string | null; lead_id: string | null; customer_id: string | null;
+  step: string; mode: 'bot' | 'human'; qualification_status: QualificationStatus; opted_out_at: string | null; handoff_reason: string | null;
+  source: WaSource; consent_at: string | null; privacy_notice_version: string | null; first_message_at: string; last_inbound_at: string | null; updated_at: string;
+}
+export interface WaConversationRow extends WaConversation {
+  contact_name: string | null; business_name: string | null; assigned_to: string | null; representative_name: string | null; last_message: string | null; failed_count: number;
+}
+export interface WaMessage {
+  id: number; direction: 'in' | 'out'; body: string; status: string; error: string | null; created_at: string; author_name: string | null;
+  payload: { options?: { id: string; title: string }[] } | null;
+}
+export interface WaOverview { status: 'not_connected' | 'connected' | 'attention'; settings: WaSettings; conversations: WaConversationRow[] }
+export interface WaConversationDetail {
+  conversation: WaConversation & { answers: Record<string, { value: unknown; state?: string | null; raw: string; skipped?: boolean }>; referral: Record<string, string> | null };
+  window_open: boolean; assigned_name: string | null; representative_name: string | null; messages: WaMessage[];
+}
 
 export interface Representative {
   id: string; user_id: string | null; name: string; email: string; phone: string | null; created_at: string;

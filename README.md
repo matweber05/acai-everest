@@ -19,6 +19,7 @@ Mini ERP para a loja **Açaí Everest ABC**: estoque, produtos e insumos, lotes 
 | **Projeto Supabase** (onde os dados ficam guardados) | ⚙️ **Você precisa criar** (gratuito) — seção 3 |
 | **Hospedagem do site** (endereço na internet) | ⚙️ Você escolhe (Vercel/Netlify gratuitos) — seção 5 |
 | Exportação PDF dos relatórios | 🔜 Estrutura preparada (botão desabilitado); CSV já funciona |
+| Pré-qualificação de leads pelo WhatsApp | ⚙️ Pronta; falta publicar e configurar a conta da Meta ([`docs/WHATSAPP.md`](docs/WHATSAPP.md)) |
 | Integração com PDV/iFood | 🔜 Não implementada (campos `channel`/`external_ref` já existem nas vendas) |
 
 Nenhum dado fictício é exibido como real. O sistema começa vazio: a proprietária cadastra os produtos e informa o estoque inicial.

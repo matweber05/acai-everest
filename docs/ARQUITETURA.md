@@ -35,6 +35,10 @@ Funções `admin_*` exigem administrador da loja; `rep_*` exigem representante a
 
 `_commercial_metrics` calcula os números do representante (`rep_dashboard`, sempre o próprio) e do administrador (`admin_commercial_dashboard`). Pedidos e vendas efetivadas são somados separadamente: pedido pendente nunca é faturamento. `notifications` é preenchida por gatilhos; o RLS deixa cada pessoa ler e marcar só as suas.
 
+## WhatsApp
+
+Pré-qualificação de leads pela Cloud API: motor no banco, duas Edge Functions finas. Ver [`WHATSAPP.md`](WHATSAPP.md).
+
 ## Modelo de estoque
 
 | Item | Modelo | Como baixa |

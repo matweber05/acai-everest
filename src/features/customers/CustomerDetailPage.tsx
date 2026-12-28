@@ -16,6 +16,7 @@ import { Badge } from '@/components/ui/badge';
 import { ConfirmDialog } from '@/components/ui/confirm';
 import { EmptyState, ErrorState, Spinner } from '@/components/ui/misc';
 import { Pagination, Table, TBody, TD, TH, THead, TR } from '@/components/ui/table';
+import { StartConversationButton } from '@/features/whatsapp/StartConversationButton';
 import { CustomerFormDialog } from './CustomerFormDialog';
 
 export default function CustomerDetailPage() {
@@ -58,8 +59,9 @@ export default function CustomerDetailPage() {
             {c.trade_name && <>{c.name} · </>}{c.person_type === 'pf' ? 'Pessoa física' : 'Pessoa jurídica'}{c.document && <> · {formatDocument(c.document)}</>}
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {isAdmin && c.orders_count === 0 && !orders.data?.total && <Button variant="secondary" onClick={() => setDeleting(true)} aria-label="Excluir cliente"><Trash2 className="h-4 w-4" /></Button>}
+          {isAdmin && <StartConversationButton storeId={storeId} initial={{ phone: c.phone_mobile ?? c.phone_landline ?? '', name: c.contact_name ?? c.name, company: c.trade_name ?? c.name, customerId: c.id }} />}
           <Button variant="secondary" onClick={() => setEditing(true)}><Pencil className="h-4 w-4" />Editar</Button>
           {c.active && <Button variant="accent" onClick={() => navigate(`/vendas/nova?cliente=${c.id}`)}><ShoppingBag className="h-4 w-4" />Lançar pedido</Button>}
         </div>

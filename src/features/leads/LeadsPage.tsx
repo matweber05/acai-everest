@@ -9,7 +9,9 @@ import { downloadCSV } from '@/lib/csv';
 import { errorMessage } from '@/lib/errors';
 import { formatDate, formatDateTime, formatDocument } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import { LEAD_HAS_BUSINESS_LABEL, LEAD_ORIGIN_LABEL, LEAD_SEGMENT_LABEL, LEAD_STATUS_LABEL, LEAD_VOLUME_LABEL } from '@/lib/labels';
+import { StartConversationButton } from '@/features/whatsapp/StartConversationButton';
+import { LeadQualification } from '@/features/whatsapp/LeadQualification';
+import { PRODUCT_INTEREST_LABEL, WA_SOURCE_LABEL, PURCHASE_FREQUENCY_LABEL, PURCHASE_RANGE_LABEL, QUALIFICATION_LABEL, QUALIFICATION_TONE, LEAD_HAS_BUSINESS_LABEL, LEAD_ORIGIN_LABEL, LEAD_SEGMENT_LABEL, LEAD_STATUS_LABEL, LEAD_VOLUME_LABEL } from '@/lib/labels';
 import { Badge, type Tone } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -21,7 +23,7 @@ import { ConvertLeadDialog } from './ConvertLeadDialog';
 import { LeadHistory } from './LeadHistory';
 import { NewLeadDialog } from './NewLeadDialog';
 import { fmtPhone, leadPlace, waLink } from './shared';
-import type { B2BLead, LeadStatus } from '@/types/db';
+import type { B2BLead, LeadStatus, WaSource } from '@/types/db';
 
 const TONE: Record<LeadStatus, Tone> = { new: 'warning', contacted: 'info', qualified: 'acai', waiting: 'info', won: 'success', lost: 'neutral' };
 const STATUSES = Object.keys(LEAD_STATUS_LABEL) as LeadStatus[];
@@ -39,6 +41,8 @@ export default function LeadsPage() {
   const [q, setQ] = useState('');
   const [segment, setSegment] = useState('');
   const [uf, setUf] = useState('');
+  const [qualification, setQualification] = useState('');
+  const [origin, setOrigin] = useState('');
   const [open, setOpen] = useState<B2BLead | null>(null);
   const [convert, setConvert] = useState<Conversion | null>(null);
   const [view, setViewState] = useState<'kanban' | 'list'>(() => { try { return localStorage.getItem('acai.leadsView') === 'list' ? 'list' : 'kanban'; } catch { return 'kanban'; } });
@@ -56,9 +60,10 @@ export default function LeadsPage() {
     const td = t.replace(/\D/g, '');
     return data.filter((l) =>
       (view === 'kanban' || tab === 'all' || l.status === tab) && (!segment || l.segment === segment) && (!uf || l.state === uf)
+      && (!qualification || l.qualification_status === qualification) && (!origin || l.origin === origin)
       && (!rep || (rep === 'none' ? !l.representative_id : l.representative_id === rep))
       && (!t || `${l.contact_name} ${l.business_name} ${l.email ?? ''} ${l.city ?? ''}`.toLowerCase().includes(t) || (td.length >= 3 && (l.whatsapp.includes(td) || (l.cnpj ?? '').includes(td)))));
-  }, [data, view, tab, q, segment, uf, rep]);
+  }, [data, view, tab, q, segment, uf, rep, qualification, origin]);
   const { slice, page, pages, setPage, total } = usePagination(rows);
 
   if (!isAdmin) return <EmptyState icon={<Inbox className="h-7 w-7" />} title="Acesso restrito" description="Apenas administradores podem ver os leads." />;
@@ -72,7 +77,10 @@ export default function LeadsPage() {
           { header: 'Estabelecimento', value: (r) => r.business_name }, { header: 'CNPJ', value: (r) => formatDocument(r.cnpj) }, { header: 'Segmento', value: (r) => (r.segment ? LEAD_SEGMENT_LABEL[r.segment] : '') },
           { header: 'Cidade', value: (r) => r.city }, { header: 'UF', value: (r) => r.state }, { header: 'Negócio', value: (r) => (r.has_business ? LEAD_HAS_BUSINESS_LABEL[r.has_business] : '') },
           { header: 'Demanda', value: (r) => (r.monthly_volume ? LEAD_VOLUME_LABEL[r.monthly_volume] : '') }, { header: 'Mensagem', value: (r) => r.message }, { header: 'Origem', value: (r) => LEAD_ORIGIN_LABEL[r.origin] }, { header: 'Fonte', value: (r) => r.source }, { header: 'Representante', value: (r) => repName(r.representative_id) ?? '' },
-          { header: 'Campanha', value: (r) => r.campaign }, { header: 'Observação interna', value: (r) => r.internal_note },
+          { header: 'Campanha', value: (r) => r.campaign }, { header: 'Qualificação', value: (r) => (r.qualification_status ? QUALIFICATION_LABEL[r.qualification_status] : '') },
+          { header: 'Produtos de interesse', value: (r) => r.interested_products?.map((x) => PRODUCT_INTEREST_LABEL[x]).join(', ') },
+          { header: 'Compra mensal declarada', value: (r) => (r.monthly_purchase_range ? PURCHASE_RANGE_LABEL[r.monthly_purchase_range] : '') },
+          { header: 'Frequência', value: (r) => (r.purchase_frequency ? PURCHASE_FREQUENCY_LABEL[r.purchase_frequency] : '') }, { header: 'Observação interna', value: (r) => r.internal_note },
         ])}><Download className="h-4 w-4" />CSV</Button></>} />
       <Card>
         <div className="space-y-3 border-b border-line p-4">
@@ -91,6 +99,16 @@ export default function LeadsPage() {
             <Select className="sm:w-60" value={rep} onChange={(e) => setParams(e.target.value ? { rep: e.target.value } : {}, { replace: true })} aria-label="Representante">
               <option value="">Todos os representantes</option><option value="none">Sem responsável</option>
               {reps.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+            </Select>
+          </div>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <Select className="sm:w-60" value={qualification} onChange={(e) => setQualification(e.target.value)} aria-label="Qualificação">
+              <option value="">Qualquer qualificação</option>
+              {Object.entries(QUALIFICATION_LABEL).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+            </Select>
+            <Select className="sm:w-60" value={origin} onChange={(e) => setOrigin(e.target.value)} aria-label="Origem">
+              <option value="">Todas as origens</option>
+              {Object.entries(LEAD_ORIGIN_LABEL).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
             </Select>
           </div>
         </div>
@@ -112,7 +130,7 @@ export default function LeadsPage() {
                     <TD className="hidden md:table-cell"><div>{l.contact_name}</div><div className="text-[12px] text-ink-muted">{fmtPhone(l.whatsapp)}</div></TD>
                     <TD className="hidden lg:table-cell">{leadPlace(l) || '—'}</TD>
                     <TD className="hidden lg:table-cell">{l.monthly_volume ? LEAD_VOLUME_LABEL[l.monthly_volume] : '—'}</TD>
-                    <TD><Badge tone={TONE[l.status]}>{LEAD_STATUS_LABEL[l.status]}</Badge></TD>
+                    <TD><div className="flex flex-wrap gap-1"><Badge tone={TONE[l.status]}>{LEAD_STATUS_LABEL[l.status]}</Badge><QualificationBadges lead={l} /></div></TD>
                   </TR>
                 ))}
               </TBody>
@@ -124,6 +142,16 @@ export default function LeadsPage() {
       {open && <LeadDialog key={open.id} lead={data.find((l) => l.id === open.id) ?? open} onClose={() => setOpen(null)} onConvert={(c) => { setOpen(null); setConvert(c); }} />}
       {creating && <NewLeadDialog storeId={storeId} reps={reps} onClose={() => setCreating(false)} />}
       {convert && <ConvertLeadDialog key={convert.lead.id} {...convert} onClose={() => setConvert(null)} />}
+    </>
+  );
+}
+
+function QualificationBadges({ lead }: { lead: B2BLead }) {
+  return (
+    <>
+      {lead.is_test && <Badge tone="danger">Teste</Badge>}
+      {lead.qualification_status && <Badge tone={QUALIFICATION_TONE[lead.qualification_status]}>{QUALIFICATION_LABEL[lead.qualification_status]}</Badge>}
+      {lead.out_of_coverage && <Badge tone="warning">Fora da área</Badge>}
     </>
   );
 }
@@ -175,6 +203,7 @@ function LeadDialog({ lead, onClose, onConvert }: { lead: B2BLead; onClose: () =
       <div className="space-y-5">
         <div className="flex flex-wrap gap-2">
           <a href={waLink(lead)} target="_blank" rel="noopener noreferrer"><Button variant="success" size="sm"><MessageCircle className="h-4 w-4" />Chamar no WhatsApp</Button></a>
+          {lead.store_id && !lead.is_test && <StartConversationButton storeId={lead.store_id} initial={{ phone: lead.whatsapp, name: lead.contact_name, company: lead.business_name, leadId: lead.id }} />}
           {lead.email && <a href={`mailto:${lead.email}`}><Button variant="secondary" size="sm"><Mail className="h-4 w-4" />Enviar e-mail</Button></a>}
           {lead.customer_id ? <CustomerLink id={lead.customer_id} />
             : lead.status === 'won' && <Button variant="secondary" size="sm" onClick={() => onConvert({ lead })}><UserPlus className="h-4 w-4" />Cadastrar como cliente</Button>}
@@ -188,9 +217,10 @@ function LeadDialog({ lead, onClose, onConvert }: { lead: B2BLead; onClose: () =
           <Info label="Localização">{leadPlace(lead)}</Info>
           <Info label="Situação do negócio">{lead.has_business && LEAD_HAS_BUSINESS_LABEL[lead.has_business]}</Info>
           <Info label="Demanda estimada">{lead.monthly_volume && LEAD_VOLUME_LABEL[lead.monthly_volume]}</Info>
-          <Info label="Origem">{[LEAD_ORIGIN_LABEL[lead.origin], lead.source, lead.campaign].filter(Boolean).join(' · ')}</Info>
+          <Info label="Origem">{[LEAD_ORIGIN_LABEL[lead.origin], lead.origin === 'whatsapp' ? WA_SOURCE_LABEL[lead.source as WaSource] : lead.source, lead.campaign].filter(Boolean).join(' · ')}</Info>
         </dl>
         {lead.message && <div className="rounded-xl bg-surface p-3 text-sm"><p className="mb-1 text-[12px] font-medium text-ink-muted">Mensagem / informações do contato</p><p className="whitespace-pre-wrap break-words">{lead.message}</p></div>}
+        {(lead.origin === 'whatsapp' || lead.qualification_status) && <LeadQualification lead={lead} />}
         <div className="grid gap-4 border-t border-line pt-4">
           {lead.store_id && (
             <Field label="Representante responsável" hint={lead.assigned_at ? `Atribuído em ${formatDateTime(lead.assigned_at)}` : undefined}>
@@ -272,6 +302,7 @@ function Board({ rows, repName, onOpen, onConvert }: { rows: B2BLead[]; repName:
                     <span className="mt-2 flex flex-wrap gap-1.5">
                       {l.segment && <Badge tone="acai">{LEAD_SEGMENT_LABEL[l.segment]}</Badge>}
                       {l.monthly_volume && <Badge>{LEAD_VOLUME_LABEL[l.monthly_volume]}</Badge>}
+                      <QualificationBadges lead={l} />
                       <Badge tone={l.representative_id ? 'info' : 'warning'}>{repName(l.representative_id) ?? 'Sem responsável'}</Badge>
                     </span>
                     <span className="mt-2 flex items-center justify-between text-[12px] text-ink-soft">

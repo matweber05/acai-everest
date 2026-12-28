@@ -1,0 +1,9 @@
+# Usado só para publicar as Edge Functions.
+project_id = "acai-everest"
+
+# A Meta não envia JWT: o webhook se protege pela assinatura X-Hub-Signature-256.
+[functions.whatsapp-webhook]
+verify_jwt = false
+
+[functions.whatsapp-admin]
+verify_jwt = true
