@@ -1,5 +1,5 @@
-import { parseTemplates } from './meta.ts';
-import { dispatch, graph, rpc, type Env } from './runtime.ts';
+import { parseTemplates, type InboundMedia } from './meta.ts';
+import { dispatch, fetchMedia, graph, rpc, type Env } from './runtime.ts';
 
 const CORS = {
   'access-control-allow-origin': '*',
@@ -44,7 +44,7 @@ export async function handleAdmin(req: Request, env: Env): Promise<Response> {
   if (req.method !== 'POST') return json({ message: 'Método não permitido.' }, 405);
   const auth = req.headers.get('authorization');
   if (!auth) return json({ message: 'Sessão expirada. Faça login novamente.' }, 401);
-  const body = await req.json().catch(() => null) as { action?: string; store_id?: string; conversation_id?: string } | null;
+  const body = await req.json().catch(() => null) as { action?: string; store_id?: string; conversation_id?: string; message_id?: number } | null;
   if (!body?.store_id) return json({ message: 'Pedido inválido.' }, 400);
   try {
     if (body.action === 'dispatch' && body.conversation_id) {
@@ -52,6 +52,13 @@ export async function handleAdmin(req: Request, env: Env): Promise<Response> {
       await rpc(env, 'admin_wa_conversation', { p_store: body.store_id, p_id: body.conversation_id }, auth);
       if (!env.accessToken || !env.phoneNumberId) return json({ message: 'A integração com a Meta não está configurada.' }, 409);
       return json(await dispatch(env, body.conversation_id));
+    }
+    if (body.action === 'fetch_media' && body.conversation_id && body.message_id) {
+      const d = await rpc<{ messages: { id: number; direction: string; wa_message_id: string; media: InboundMedia | null }[] }>(env, 'admin_wa_conversation', { p_store: body.store_id, p_id: body.conversation_id }, auth);
+      const m = d.messages.find((x) => x.id === body.message_id && x.direction === 'in');
+      if (!m?.media?.meta_id) return json({ message: 'Anexo não encontrado.' }, 404);
+      const ok = await fetchMedia(env, m.wa_message_id, { store_id: body.store_id, conversation_id: body.conversation_id }, m.media);
+      return ok ? json({ ok }) : json({ message: 'Não foi possível baixar o arquivo da Meta.' }, 502);
     }
     if (body.action === 'check' || body.action === 'templates') {
       await rpc(env, 'admin_wa_templates', { p_store: body.store_id }, auth);

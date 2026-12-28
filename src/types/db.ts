@@ -467,11 +467,16 @@ export interface WaConversation {
   source: WaSource; consent_at: string | null; privacy_notice_version: string | null; first_message_at: string; last_inbound_at: string | null; updated_at: string;
 }
 export interface WaConversationRow extends WaConversation {
-  contact_name: string | null; business_name: string | null; assigned_to: string | null; representative_name: string | null; last_message: string | null; failed_count: number;
+  contact_name: string | null; business_name: string | null; assigned_to: string | null; representative_name: string | null; last_message: string | null; last_direction: 'in' | 'out' | null; failed_count: number;
 }
 export interface WaMessage {
   id: number; direction: 'in' | 'out'; body: string; status: string; error: string | null; created_at: string; author_name: string | null;
   payload: { options?: { id: string; title: string }[] } | null;
+  media?: WaMedia | null;
+}
+export interface WaMedia {
+  kind: 'image' | 'audio' | 'document' | 'video'; path?: string; mime: string | null; filename: string | null;
+  size?: number; voice?: boolean; caption?: string | null; too_large?: boolean;
 }
 export interface WaOverview { status: 'not_connected' | 'connected' | 'attention'; settings: WaSettings; conversations: WaConversationRow[] }
 export interface WaConversationDetail {

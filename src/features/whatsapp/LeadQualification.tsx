@@ -2,6 +2,7 @@ import { useWaOverview } from '@/lib/api';
 import { formatDateTime } from '@/lib/format';
 import { PRODUCT_INTEREST_LABEL, PURCHASE_FREQUENCY_LABEL, PURCHASE_RANGE_LABEL, QUALIFICATION_LABEL } from '@/lib/labels';
 import type { B2BLead } from '@/types/db';
+import { chatTitle } from './ChatList';
 import { ConversationView } from './ConversationView';
 
 /** Respostas da pré-qualificação e a conversa, dentro do lead. */
@@ -25,7 +26,11 @@ export function LeadQualification({ lead }: { lead: B2BLead }) {
           <div key={label}><dt className="text-[12px] font-medium text-ink-muted">{label}</dt><dd className="mt-0.5 break-words text-sm">{value || '—'}</dd></div>
         ))}
       </dl>
-      {conversation && <ConversationView storeId={storeId} id={conversation.id} />}
+      {conversation && (
+        <div className="flex h-[32rem] overflow-hidden rounded-xl border border-line">
+          <ConversationView storeId={storeId} id={conversation.id} title={chatTitle(conversation)} />
+        </div>
+      )}
     </section>
   );
 }

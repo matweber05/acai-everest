@@ -288,7 +288,7 @@ export const useWaOverview = (storeId: string, enabled = true) =>
   useQuery({
     queryKey: ['wa-overview', storeId],
     enabled: enabled && !!storeId,
-    refetchInterval: 30_000,
+    refetchInterval: 8_000,
     queryFn: () => unwrap<WaOverview>(supabase.rpc('admin_wa_overview', { p_store: storeId })),
   });
 
@@ -296,7 +296,7 @@ export const useWaConversation = (storeId: string, id?: string | null) =>
   useQuery({
     queryKey: ['wa-conversation', storeId, id],
     enabled: !!storeId && !!id,
-    refetchInterval: 15_000,
+    refetchInterval: 4_000,
     queryFn: () => unwrap<WaConversationDetail>(supabase.rpc('admin_wa_conversation', { p_store: storeId, p_id: id })),
   });
 

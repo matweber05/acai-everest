@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardBody, CardHeader } from '@/components/ui/card';
 import { Field, Input, Switch } from '@/components/ui/form';
 import type { WaConversationRow } from '@/types/db';
-import { Bubbles } from './ConversationView';
+import { Bubbles } from './MessageList';
 
 /** Conversa de teste: mesmo motor do WhatsApp, sem enviar nada à Meta. */
 export function Simulator({ storeId, conversations }: { storeId: string; conversations: WaConversationRow[] }) {

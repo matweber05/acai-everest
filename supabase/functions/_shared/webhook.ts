@@ -1,5 +1,5 @@
 import { parseWebhook, safeEqual, validSignature } from './meta.ts';
-import { dispatch, rpc, type Env } from './runtime.ts';
+import { dispatch, fetchMedia, rpc, type Env } from './runtime.ts';
 
 const MAX_BODY = 512 * 1024;
 
@@ -24,6 +24,7 @@ export async function handleWebhook(req: Request, env: Env, background: (p: Prom
 
   const conversations = new Set<string>();
   let failed = false;
+  const downloads: (() => Promise<unknown>)[] = [];
   for (const m of messages) {
     try {
       const r = await rpc<{ conversation_id: string | null }>(env, 'wa_ingest', {
@@ -31,6 +32,11 @@ export async function handleWebhook(req: Request, env: Env, background: (p: Prom
         p_reply_id: m.replyId, p_profile: m.profile, p_referral: m.referral, p_sent_at: m.sentAt,
       });
       if (r.conversation_id) conversations.add(r.conversation_id);
+      if (m.media) {
+        const media = m.media;
+        const target = await rpc<{ store_id: string; conversation_id: string; media: { path?: string } } | null>(env, 'wa_set_media', { p_wa_message_id: m.messageId, p_media: media });
+        if (target && !target.media.path) downloads.push(() => fetchMedia(env, m.messageId, target, media));
+      }
     } catch (e) {
       // 22023 = mensagem que o banco recusa: repetir não adianta
       const code = (e as { code?: string }).code;
@@ -42,8 +48,9 @@ export async function handleWebhook(req: Request, env: Env, background: (p: Prom
     await rpc(env, 'wa_mark_status', { p_wa_message_id: s.id, p_status: s.status, p_error: s.error })
       .catch((e) => console.error('whatsapp status failed', s.id, e.code));
   }
-  if (conversations.size) {
+  if (conversations.size || downloads.length) {
     background((async () => {
+      for (const download of downloads) await download().catch((e) => console.error('whatsapp media failed', e.code ?? e.name));
       for (const id of conversations) await dispatch(env, id).catch((e) => console.error('whatsapp dispatch failed', id, e.code));
     })());
   }

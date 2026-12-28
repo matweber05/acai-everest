@@ -104,3 +104,25 @@ describe('modelos', () => {
       .toMatchObject({ type: 'template', template: { name: 'n', language: { code: 'pt_BR' } } });
   });
 });
+
+describe('anexos', () => {
+  const base = { id: 1, to: '5511999990000', recipient: null, body: '', payload: null };
+  it('lê áudio, documento e legenda recebidos', () => {
+    const { messages } = parseWebhook(payload({ messages: [
+      { from: '5511999990000', id: 'a', type: 'audio', audio: { id: '111', mime_type: 'audio/ogg; codecs=opus', voice: true } },
+      { from: '5511999990000', id: 'b', type: 'document', document: { id: '222', mime_type: 'application/pdf', filename: 'pedido.pdf', caption: 'meu pedido' } },
+      { from: '5511999990000', id: 'c', type: 'text', text: { body: 'oi' } },
+    ] }), 'PN1');
+    expect(messages.map((m) => m.media)).toEqual([
+      { kind: 'audio', meta_id: '111', mime: 'audio/ogg', filename: null, voice: true, caption: null },
+      { kind: 'document', meta_id: '222', mime: 'application/pdf', filename: 'pedido.pdf', voice: false, caption: 'meu pedido' },
+      null,
+    ]);
+  });
+  it('monta mensagem de voz e documento', () => {
+    const media = { path: 'p', filename: 'catalogo.pdf' };
+    expect(toGraphMessage({ ...base, media: { ...media, kind: 'audio', mime: 'audio/ogg', voice: true } }, 'M1')).toMatchObject({ type: 'audio', audio: { id: 'M1', voice: true } });
+    expect(toGraphMessage({ ...base, media: { ...media, kind: 'document', mime: 'application/pdf', caption: 'Segue' } }, 'M2'))
+      .toMatchObject({ type: 'document', document: { id: 'M2', caption: 'Segue', filename: 'catalogo.pdf' } });
+  });
+});

@@ -7,9 +7,18 @@
 | Questionário, lead no CRM, simulador, atendimento humano, telas | Implementado e testado localmente |
 | Webhook e envio pela Cloud API | Implementado e testado contra uma Meta **simulada** |
 | Migration 036 e frontend | Publicados em 28/12/2026 |
-| Edge Functions | **Não publicadas** |
-| Conta da Meta (WABA, número, token, webhook) | **Não verificada**. O número só foi vinculado ao Gerenciador de Negócios |
+| Chat no estilo WhatsApp Web e anexos (migration 037) | Publicados em 28/12/2026; envio de anexos ainda não testado com a Meta real |
+| Edge Functions | Publicadas em 28/12/2026, com os segredos cadastrados |
+| Conta da Meta (WABA, número, token, webhook) | Número conectado e app inscrito na WABA em 28/12/2026; envio e recebimento reais ainda não conferidos |
 | Respostas a mensagens reais | Desligadas por padrão |
+
+## Anexos
+
+- Enviar: PDF, documentos do Office, texto, JPG/PNG (até 5 MB), áudio (até 16 MB) e mensagem de voz gravada no navegador (OGG/Opus). Só com o atendimento assumido e a janela de 24 h aberta.
+- Receber: o webhook baixa o arquivo (até 16 MB) para o bucket privado `whatsapp-media`. Se o download falhar, a mensagem mostra **Baixar**; a Meta guarda o arquivo por 7 dias.
+- Acesso aos arquivos: só administradores da loja, por link temporário.
+- **Apagar testes** não remove os arquivos enviados em conversas de teste.
+- Publicar, nesta ordem: migration 037, as duas Edge Functions, frontend.
 
 ## Como funciona
 

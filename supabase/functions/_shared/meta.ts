@@ -12,6 +12,17 @@ export interface Inbound {
   profile: string | null;
   referral: Record<string, unknown> | null;
   sentAt: string | null;
+  media: InboundMedia | null;
+}
+export interface InboundMedia { kind: 'image' | 'audio' | 'document' | 'video'; meta_id: string; mime: string | null; filename: string | null; voice: boolean; caption: string | null }
+
+const MEDIA_KINDS = { image: 'image', audio: 'audio', document: 'document', video: 'video', sticker: 'image' } as const;
+function mediaOf(m: Obj): InboundMedia | null {
+  const kind = MEDIA_KINDS[m.type as keyof typeof MEDIA_KINDS];
+  const d = kind ? m[m.type] as Obj | undefined : undefined;
+  const id = str(d?.id, 200);
+  if (!d || !id || !/^\d+$|^[\w-]+$/.test(id)) return null;
+  return { kind, meta_id: id, mime: str(d.mime_type, 100)?.split(';')[0].trim() ?? null, filename: str(d.filename, 200), voice: d.voice === true, caption: str(d.caption, 1000) };
 }
 export interface Status { id: string; status: string; error: string | null }
 
@@ -64,6 +75,7 @@ export function parseWebhook(body: unknown, phoneNumberId: string): { messages: 
           profile: str(contact?.profile?.name, 120),
           referral: ref ? Object.fromEntries(REFERRAL_KEYS.flatMap((k) => (str(ref[k], 500) ? [[k, str(ref[k], 500)]] : []))) : null,
           sentAt: Number.isFinite(seconds) && seconds > 0 ? new Date(seconds * 1000).toISOString() : null,
+          media: mediaOf(m),
         });
       }
       for (const s of list(v.statuses)) {
@@ -84,14 +96,22 @@ export interface Outbound {
   body: string;
   payload: { button?: string; options?: { id: string; title: string }[] } | null;
   template?: { name: string; language: string; components: unknown[] } | null;
+  media?: OutboundMedia | null;
 }
+export interface OutboundMedia { kind: 'image' | 'audio' | 'document'; path: string; mime: string; filename: string; voice?: boolean; caption?: string }
 
-/** Até 3 opções viram botões; acima disso, lista. Sem telefone, o envio usa `recipient` (BSUID). */
-export function toGraphMessage(m: Outbound) {
+/** Até 3 opções viram botões; acima disso, lista. Sem telefone, o envio usa `recipient` (BSUID).
+ *  Anexo precisa do `mediaId` devolvido pelo upload na Meta. */
+export function toGraphMessage(m: Outbound, mediaId?: string) {
   const base = { messaging_product: 'whatsapp', recipient_type: 'individual', ...(m.to ? { to: m.to } : { recipient: m.recipient }) };
   if (m.template) {
     const { name, language, components } = m.template;
     return { ...base, type: 'template', template: { name, language: { code: language }, ...(components.length ? { components } : {}) } };
+  }
+  if (m.media) {
+    const { kind, filename, voice, caption } = m.media;
+    const extra = kind === 'audio' ? (voice ? { voice: true } : {}) : { ...(caption ? { caption } : {}), ...(kind === 'document' ? { filename } : {}) };
+    return { ...base, type: kind, [kind]: { id: mediaId, ...extra } };
   }
   const options = m.payload?.options;
   if (!options?.length) return { ...base, type: 'text', text: { preview_url: false, body: m.body.slice(0, 4096) } };

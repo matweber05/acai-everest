@@ -239,6 +239,43 @@ set role authenticated;
 select tst.throws($$select tst.start(jsonb_build_object('phone','11970000022','name','Paula Reis','opt_in',true,'template',tst.tpl()))$$, 'não receber', 'quem pediu para parar não recebe modelo');
 reset role;
 
+-- ---------- anexos (037) ----------
+select set_config('request.jwt.claims', '{}', false);
+select tst.wa('5511970000037', 'oi');
+select tst.put('mconv', (tst.conv('5511970000037')).id::text);
+select tst.put('mpath', tst.get('loja') || '/' || tst.get('mconv') || '/a.pdf');
+create or replace function tst.media(p_mime text, p_size int default 1000, p_path text default null, p_voice boolean default false, p_caption text default null)
+returns void language sql as $$
+  select public.admin_wa_send_media(tst.get('loja')::uuid, tst.get('mconv')::uuid, coalesce(p_path, tst.get('mpath')), p_mime, 'catalogo.pdf', p_size, p_voice, p_caption) $$;
+select tst.login('mae@acai.test');
+set role authenticated;
+insert into storage.objects(bucket_id, name) values ('whatsapp-media', tst.get('mpath'));
+select tst.throws($$select tst.media('application/pdf')$$, 'Assuma o atendimento', 'anexo exige atendimento humano');
+select public.admin_wa_take(tst.get('loja')::uuid, tst.get('mconv')::uuid);
+select tst.throws($$select tst.media('application/zip')$$, 'não é aceito', 'tipo não aceito');
+select tst.throws($$select tst.media('image/png', 6000000)$$, 'grande demais', 'imagem acima de 5 MB');
+select tst.throws($$select tst.media('application/pdf', 1000, tst.get('loja') || '/outra/a.pdf')$$, 'Arquivo não encontrado', 'caminho de outra conversa');
+select tst.throws($$select tst.media('application/pdf', 1000, tst.get('mpath') || 'x')$$, 'Arquivo não encontrado', 'arquivo inexistente');
+select tst.media('application/pdf', 1000, null, false, 'Segue o catálogo');
+reset role;
+select set_config('request.jwt.claims', '{}', false);
+select tst.ok((select v->-1->'media'->>'kind' = 'document' and v->-1->'media'->>'caption' = 'Segue o catálogo'
+  from (select public.wa_claim_outbox(tst.get('mconv')::uuid) v) x), 'fila leva o anexo');
+select tst.wa('5511970000037', '', null, 'wamid.audio37');
+select tst.ok((public.wa_set_media('wamid.audio37', '{"kind":"audio","meta_id":"M1"}')->'media'->>'meta_id') = 'M1', 'anexo recebido registrado');
+select public.wa_set_media('wamid.audio37', '{"path":"p/1"}');
+select tst.ok((public.wa_set_media('wamid.audio37', '{"path":"p/2"}')->'media'->>'path') = 'p/1', 'reenvio da Meta não troca o arquivo');
+update public.whatsapp_conversations set last_inbound_at = now() - interval '25 hours' where id = tst.get('mconv')::uuid;
+select tst.login('mae@acai.test');
+set role authenticated;
+select tst.throws($$select tst.media('application/pdf')$$, '24 horas', 'anexo bloqueado fora da janela');
+reset role;
+select tst.login('func@acai.test');
+set role authenticated;
+select tst.throws($$insert into storage.objects(bucket_id, name) values ('whatsapp-media', tst.get('mpath') || '2')$$, 'row-level security', 'operador não sobe arquivo');
+select tst.throws($$select public.wa_set_media('wamid.audio37', '{}')$$, 'permission denied', 'registro de anexo só pelo backend');
+reset role;
+
 -- ---------- isolamento ----------
 select tst.login('outra@loja.test');
 set role authenticated;
