@@ -31,7 +31,6 @@ const PurchaseFormPage = lazy(() => import('@/features/purchases/PurchaseFormPag
 const PurchaseDetailPage = lazy(() => import('@/features/purchases/PurchaseDetailPage'));
 const LeadsPage = lazy(() => import('@/features/leads/LeadsPage'));
 const CommercialPage = lazy(() => import('@/features/commercial/CommercialPage'));
-const CommissionsPage = lazy(() => import('@/features/commissions/CommissionsPage'));
 const OrdersPage = lazy(() => import('@/features/orders/OrdersPage'));
 const RepresentativesPage = lazy(() => import('@/features/representatives/RepresentativesPage'));
 const FollowUpPage = lazy(() => import('@/features/followup/FollowUpPage'));
@@ -83,6 +82,12 @@ function AdminOnly({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 
+/** Endereço antigo das comissões, que agora ficam dentro de Representantes. */
+function CommissionsRedirect() {
+  const { search } = useLocation();
+  return <Navigate to={`/representantes${search || '?aba=geral'}`} replace />;
+}
+
 export default function App() {
   if (!isSupabaseConfigured) return <SetupMissingPage />;
   return (
@@ -116,7 +121,7 @@ export default function App() {
                 <Route path="follow-up" element={<AdminOnly><FollowUpPage /></AdminOnly>} />
                 <Route path="pedidos" element={<OrdersPage />} />
                 <Route path="comercial" element={<AdminOnly><CommercialPage /></AdminOnly>} />
-                <Route path="comissoes" element={<AdminOnly><CommissionsPage /></AdminOnly>} />
+                <Route path="comissoes" element={<CommissionsRedirect />} />
                 <Route path="representantes" element={<AdminOnly><RepresentativesPage /></AdminOnly>} />
                 <Route path="clientes" element={<CustomersPage />} />
                 <Route path="clientes/:id" element={<CustomerDetailPage />} />

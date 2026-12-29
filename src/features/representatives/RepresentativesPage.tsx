@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { Briefcase, Pencil, Plus } from 'lucide-react';
 import { useStore } from '@/contexts/AuthContext';
@@ -13,14 +13,17 @@ import { Card } from '@/components/ui/card';
 import { ConfirmDialog } from '@/components/ui/confirm';
 import { Dialog } from '@/components/ui/dialog';
 import { Field, Input } from '@/components/ui/form';
-import { EmptyState, ErrorState, PageHeader, Spinner } from '@/components/ui/misc';
+import { EmptyState, ErrorState, PageHeader, Segmented, Spinner } from '@/components/ui/misc';
 import { Table, TBody, TD, TH, THead, TR } from '@/components/ui/table';
 import type { Representative } from '@/types/db';
+import { CommissionsSection } from '@/features/commissions/CommissionsPage';
 
 const TONE = { active: 'success', pending: 'warning', inactive: 'neutral' } as const;
 
 export default function RepresentativesPage() {
   const { storeId } = useStore();
+  const [params, setParams] = useSearchParams();
+  const section = params.has('aba') ? 'comissoes' : 'equipe';
   const { data = [], isLoading, error, refetch } = useRepresentatives(storeId);
   const [edit, setEdit] = useState<Representative | 'new' | null>(null);
   const [off, setOff] = useState<Representative | null>(null);
@@ -33,8 +36,10 @@ export default function RepresentativesPage() {
   return (
     <>
       <PageHeader title="Representantes" description="Quem prospecta e atende clientes. Eles só enxergam os próprios leads e a própria carteira."
-        actions={<Button onClick={() => setEdit('new')}><Plus className="h-4 w-4" />Novo representante</Button>} />
-      <Card>
+        actions={section === 'equipe' && <Button onClick={() => setEdit('new')}><Plus className="h-4 w-4" />Novo representante</Button>} />
+      <Segmented ariaLabel="Área" className="mb-4" value={section} onChange={(v) => setParams(v === 'comissoes' ? { aba: 'geral' } : {}, { replace: true })}
+        options={[{ value: 'equipe', label: 'Equipe' }, { value: 'comissoes', label: 'Comissões' }]} />
+      {section === 'comissoes' ? <CommissionsSection /> : <Card>
         {error ? <ErrorState error={error} onRetry={() => refetch()} /> : isLoading ? <Spinner /> : data.length === 0 ? (
           <EmptyState icon={<Briefcase className="h-7 w-7" />} title="Nenhum representante cadastrado"
             action={<Button onClick={() => setEdit('new')}><Plus className="h-4 w-4" />Cadastrar representante</Button>} />
@@ -68,7 +73,7 @@ export default function RepresentativesPage() {
             </TBody>
           </Table>
         )}
-      </Card>
+      </Card>}
       {edit && <RepresentativeDialog storeId={storeId} rep={edit === 'new' ? null : edit} onClose={() => setEdit(null)} />}
       <ConfirmDialog open={!!off} onOpenChange={(o) => { if (!o) setOff(null); }} title={`Desativar ${off?.name ?? ''}?`}
         message="A pessoa perde o acesso. Os leads e clientes continuam vinculados a ela até você transferir." confirmLabel="Desativar"
