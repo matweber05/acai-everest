@@ -65,7 +65,7 @@ export function RepOrdersPage({ storeId }: { storeId: string }) {
           </>
         )}
       </Card>
-      {(creating || preset) && <FormDialog storeId={storeId} presetCustomer={preset} onClose={closeForm} />}
+      {(creating || preset) && <RepOrderFormDialog storeId={storeId} presetCustomer={preset} onClose={closeForm} />}
       {openId && <RepOrderDialog key={openId} storeId={storeId} id={openId} onClose={() => setOpenId(null)} />}
     </>
   );
@@ -77,7 +77,7 @@ function RepOrderDialog({ storeId, id, onClose }: { storeId: string; id: string;
   const [cancelling, setCancelling] = useState(false);
   const cancel = useRpc<Record<string, unknown>>('rep_cancel_order');
 
-  if (o && editing) return <FormDialog storeId={storeId} order={o} onClose={() => setEditing(false)} />;
+  if (o && editing) return <RepOrderFormDialog storeId={storeId} order={o} onClose={() => setEditing(false)} />;
   const editable = o && (o.status === 'DRAFT' || o.status === 'NEEDS_REVISION');
   const cancellable = o && (editable || o.status === 'PENDING_APPROVAL');
   return (
@@ -94,7 +94,7 @@ function RepOrderDialog({ storeId, id, onClose }: { storeId: string; id: string;
   );
 }
 
-function FormDialog({ storeId, order, presetCustomer = '', onClose }: { storeId: string; order?: OrderDetail; presetCustomer?: string; onClose: () => void }) {
+export function RepOrderFormDialog({ storeId, order, presetCustomer = '', onClose }: { storeId: string; order?: OrderDetail; presetCustomer?: string; onClose: () => void }) {
   const catalog = useRepProducts(storeId);
   const customers = useRepCustomers(storeId);
   const active = (customers.data ?? []).filter((c) => c.active);

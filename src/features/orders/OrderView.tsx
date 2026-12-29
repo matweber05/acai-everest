@@ -16,7 +16,7 @@ export function OrderView({ order: o }: { order: OrderDetail }) {
     <div className="space-y-4 text-sm">
       <div className="flex flex-wrap items-center gap-2">
         <OrderBadge status={o.status} />
-        <span className="text-ink-muted">#{o.customer_code} · {o.customer_name} · representante {o.representative_name}{o.sale_number ? ` · venda #${o.sale_number}` : ''}</span>
+        <span className="text-ink-muted">#{o.customer_code} · {o.customer_name} · {o.representative_name ? `representante ${o.representative_name}` : 'sem representante'}{o.sale_number ? ` · venda #${o.sale_number}` : ''}</span>
       </div>
       {note && <p className="rounded-xl bg-mango-100 p-3"><b>{ORDER_ACTION_LABEL[note.action]}:</b> {note.notes}</p>}
       <ul className="divide-y divide-line rounded-xl border border-line">

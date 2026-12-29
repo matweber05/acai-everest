@@ -483,7 +483,7 @@ export interface WaMedia {
 export interface WaOverview { status: 'not_connected' | 'connected' | 'attention'; settings: WaSettings; conversations: WaConversationRow[] }
 export interface WaConversationDetail {
   conversation: WaConversation & { answers: Record<string, { value: unknown; state?: string | null; raw: string; skipped?: boolean }>; referral: Record<string, string> | null };
-  window_open: boolean; assigned_name: string | null; representative_name: string | null; messages: WaMessage[];
+  window_open: boolean; assigned_name: string | null; representative_name: string | null; order_customer_id: string | null; messages: WaMessage[];
 }
 
 export interface Representative {
@@ -507,7 +507,7 @@ export interface RepOrder { id: string; number: number; sold_at: string; total: 
 // ---------- pedidos (solicitações comerciais) ----------
 export type OrderStatus = 'DRAFT' | 'PENDING_APPROVAL' | 'NEEDS_REVISION' | 'APPROVED' | 'REJECTED' | 'PROCESSING' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED';
 export interface Order {
-  id: string; number: number; status: OrderStatus; customer_id: string; customer_name: string; customer_code: string; representative_name: string;
+  id: string; number: number; status: OrderStatus; customer_id: string; customer_name: string; customer_code: string; representative_id: string | null; representative_name: string | null;
   subtotal: number; discount: number; total: number; notes: string | null; delivery_address: string | null; commercial_terms: string | null;
   created_at: string; submitted_at: string | null; approved_at: string | null; converted_sale_id: string | null; sale_number: number | null;
 }

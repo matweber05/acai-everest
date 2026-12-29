@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
-import { ClipboardList } from 'lucide-react';
+import { ClipboardList, Plus } from 'lucide-react';
 import { useStore } from '@/contexts/AuthContext';
 import { useCustomer, useOrder, useOrderCheck, useOrders, useRpc, useStockPosition } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
@@ -15,7 +15,8 @@ import { Dialog } from '@/components/ui/dialog';
 import { Field, Input, Select, Switch, Textarea } from '@/components/ui/form';
 import { EmptyState, ErrorState, PageHeader, SearchInput, Spinner } from '@/components/ui/misc';
 import { Pagination, Table, TBody, TD, TH, THead, TR, usePagination } from '@/components/ui/table';
-import { OrderForm, orderDraft, orderTotals } from './OrderForm';
+import { AdminOrderDialog } from './AdminOrderDialog';
+import { OrderForm, orderDraft, orderTotals, orderableProducts } from './OrderForm';
 import { OrderBadge, OrderView } from './OrderView';
 import type { OrderDetail, OrderStatus, PaymentMethod } from '@/types/db';
 
@@ -27,6 +28,7 @@ export default function OrdersPage() {
   const [params, setParams] = useSearchParams();
   const openId = params.get('pedido');
   const setOpenId = (id: string | null) => setParams(id ? { pedido: id } : {}, { replace: true });
+  const [creating, setCreating] = useState(false);
   const t = q.trim().toLowerCase();
   const rows = data.filter((o) => (!status || o.status === status)
     && (!t || `${o.number} ${o.customer_name} ${o.customer_code} ${o.representative_name}`.toLowerCase().includes(t)));
@@ -35,7 +37,8 @@ export default function OrdersPage() {
 
   return (
     <>
-      <PageHeader title="Pedidos" description="Solicitações dos representantes. Só viram venda, e baixam estoque, depois de aprovadas e convertidas." />
+      <PageHeader title="Pedidos" description="Pedidos só viram venda, e baixam estoque, depois de aprovados e convertidos."
+        actions={isAdmin && <Button onClick={() => setCreating(true)}><Plus className="h-4 w-4" />Novo pedido</Button>} />
       <Card>
         <div className="flex flex-col gap-2 border-b border-line p-4 sm:flex-row">
           <SearchInput className="flex-1" placeholder="Buscar por número, cliente ou representante" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Buscar pedido" />
@@ -58,7 +61,7 @@ export default function OrdersPage() {
                       <button type="button" className="text-left font-medium hover:text-acai-700" onClick={(e) => { e.stopPropagation(); setOpenId(o.id); }}>{o.customer_name}</button>
                       <div className="text-[12px] text-ink-muted sm:hidden">#{o.number}</div>
                     </TD>
-                    <TD className="hidden md:table-cell">{o.representative_name}</TD>
+                    <TD className="hidden md:table-cell">{o.representative_name ?? '—'}</TD>
                     <TD className="hidden whitespace-nowrap text-ink-muted sm:table-cell">{o.submitted_at ? formatDate(o.submitted_at) : '—'}</TD>
                     <TD><OrderBadge status={o.status} /></TD>
                     <TD className="text-right font-semibold tabular">{formatBRL(o.total)}</TD>
@@ -70,6 +73,7 @@ export default function OrdersPage() {
           </>
         )}
       </Card>
+      {creating && <AdminOrderDialog storeId={storeId} onClose={() => setCreating(false)} onCreated={(id) => { setStatus('APPROVED'); setOpenId(id); }} />}
       {openId && <StaffOrderDialog key={openId} id={openId} onClose={() => setOpenId(null)} />}
     </>
   );
@@ -88,7 +92,7 @@ function StaffOrderDialog({ id, onClose }: { id: string; onClose: () => void }) 
       <div className="space-y-4">
         <OrderView order={o} />
         {isAdmin && o.status === 'PENDING_APPROVAL' && <Review order={o} onEdit={() => setEditing(true)} />}
-        {isAdmin && o.status === 'APPROVED' && <Revise order={o} />}
+        {isAdmin && o.status === 'APPROVED' && o.representative_id && <Revise order={o} />}
         {o.status === 'APPROVED' && <Convert order={o} />}
         {(o.status === 'PROCESSING' || o.status === 'SHIPPED') && <Advance order={o} />}
         {o.converted_sale_id && <Link to={`/vendas/${o.converted_sale_id}`} className="inline-block font-medium text-acai-700 hover:underline">Ver venda #{o.sale_number}</Link>}
@@ -206,8 +210,7 @@ function Advance({ order }: { order: OrderDetail }) {
 function EditDialog({ order, onClose }: { order: OrderDetail; onClose: () => void }) {
   const { storeId } = useStore();
   const { data: stock = [], isLoading } = useStockPosition(storeId);
-  const products = stock.filter((p) => p.active && !p.is_demo && (p.item_type === 'finished' || p.item_type === 'resale'))
-    .map((p) => ({ id: p.id, name: p.name, unit: p.unit_code, allows_decimal: p.allows_decimal, sale_price: p.sale_price ?? 0 }));
+  const products = orderableProducts(stock);
   const [draft, setDraft] = useState(() => orderDraft(order));
   const act = useOrderAction('admin_update_order', 'Pedido alterado');
   const { payload, valid } = orderTotals(draft, products, true);

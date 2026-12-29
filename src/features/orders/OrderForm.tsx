@@ -4,7 +4,7 @@ import { documentTotals } from '@/lib/money';
 import { numToInput } from '@/lib/validation';
 import { Button } from '@/components/ui/button';
 import { Field, Input, Select, Textarea } from '@/components/ui/form';
-import type { OrderDetail, OrderProduct } from '@/types/db';
+import type { OrderDetail, OrderProduct, StockPosition } from '@/types/db';
 
 const CAPTION = 'mb-1 block text-[12px] text-ink-muted';
 
@@ -18,6 +18,11 @@ export const orderDraft = (o?: OrderDetail, address = ''): OrderDraft => ({
   discount: o?.discount ? numToInput(o.discount, 2) : '', commercial_terms: o?.commercial_terms ?? '',
   delivery_address: o?.delivery_address ?? address, notes: o?.notes ?? '',
 });
+
+/** Produtos que podem entrar num pedido, para quem enxerga o estoque (admin). */
+export const orderableProducts = (stock: StockPosition[]): OrderProduct[] => stock
+  .filter((p) => p.active && !p.is_demo && (p.item_type === 'finished' || p.item_type === 'resale'))
+  .map((p) => ({ id: p.id, name: p.name, unit: p.unit_code, allows_decimal: p.allows_decimal, sale_price: p.sale_price ?? 0 }));
 
 /** Prévia dos totais e o conteúdo enviado ao banco, que recalcula tudo. */
 export function orderTotals(draft: OrderDraft, products: OrderProduct[], editablePrice: boolean) {

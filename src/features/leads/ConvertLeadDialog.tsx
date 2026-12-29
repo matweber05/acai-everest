@@ -15,8 +15,10 @@ type Result = { code: string; created: boolean };
  * Confirmação para cadastrar o lead como cliente. "Só mudar a situação" é oferecido
  * apenas quando o lead ainda não está como "Virou cliente" (onSkip).
  */
-export function ConvertLeadDialog({ lead, note, onClose, onSkip, asRep }: {
+export function ConvertLeadDialog({ lead, note, onClose, onSkip, onDone, asRep }: {
   lead: B2BLead; note?: string; onClose: () => void; onSkip?: () => void;
+  /** chamado no lugar de onClose quando o cadastro dá certo */
+  onDone?: () => void;
   /** conversão feita pelo representante: exige CPF/CNPJ e não consulta a lista de clientes */
   asRep?: boolean;
 }) {
@@ -42,7 +44,7 @@ export function ConvertLeadDialog({ lead, note, onClose, onSkip, asRep }: {
   const confirm = () => convert.mutate(asRep
     ? { p_store: storeId, p_lead: lead.id, p_customer: customer }
     : { p_lead_id: lead.id, p_store_id: storeId, p_note: note ?? null, p_customer: customer }, {
-    onSuccess: (c) => { toast.success(c.created ? `Cliente cadastrado — código ${c.code}` : `Lead vinculado ao cliente ${c.code}`); onClose(); },
+    onSuccess: (c) => { toast.success(c.created ? `Cliente cadastrado — código ${c.code}` : `Lead vinculado ao cliente ${c.code}`); (onDone ?? onClose)(); },
     onError: (e) => toast.error(errorMessage(e)),
   });
 

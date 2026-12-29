@@ -17,6 +17,7 @@ import { Composer, type MediaToSend } from './Composer';
 import { fileProblem } from './media';
 import { ChatScroll } from './MessageList';
 import { NewConversationDialog } from './NewConversationDialog';
+import { NewOrderButton } from './NewOrderButton';
 import { markSeen, useSeen } from './unread';
 import { WindowStatus } from './WindowStatus';
 
@@ -91,8 +92,9 @@ export function ConversationView({ storeId, id, title, onBack }: { storeId: stri
             </span>
           </button>
           {!c.is_test && <span className="hidden shrink-0 xl:block"><WindowStatus lastInboundAt={c.last_inbound_at} /></span>}
+          {!c.is_test && <NewOrderButton storeId={storeId} customerId={data.order_customer_id} leadId={c.lead_id} />}
           {c.mode === 'bot'
-            ? <Button size="sm" loading={take.isPending} onClick={() => run(take.mutateAsync(args), 'Atendimento assumido. O bot não responde mais.')}><UserRound className="h-4 w-4" />Assumir</Button>
+            ? <Button size="sm" aria-label="Assumir" loading={take.isPending} onClick={() => run(take.mutateAsync(args), 'Atendimento assumido. O bot não responde mais.')}><UserRound className="h-4 w-4" /><span className="hidden sm:inline">Assumir</span></Button>
             : !c.opted_out_at && <Button size="sm" variant="secondary" loading={release.isPending} onClick={() => run(release.mutateAsync(args), 'Conversa devolvida à Lila.')}><Bot className="h-4 w-4" /><span className="hidden sm:inline">Devolver à Lila</span></Button>}
           <button type="button" className={headerButton} onClick={() => setInfo((v) => !v)} aria-label="Dados do contato" aria-pressed={info}><Info className="h-5 w-5" /></button>
         </header>

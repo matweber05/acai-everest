@@ -29,7 +29,7 @@ Funções `admin_*` exigem administrador da loja; `rep_*` exigem representante a
 
 ### Pedidos
 
-`orders` é uma solicitação, não uma venda. Situações: rascunho → aguardando aprovação → aprovado → em processamento → enviado → entregue (mais ajustes, rejeitado e cancelado). Só `staff_convert_order` gera venda, chamando `create_sale` na mesma transação; a repetição é protegida pela trava do pedido e por `converted_sale_id`. Cancelar a venda cancela o pedido. `order_approvals` registra cada passo.
+`orders` é uma solicitação, não uma venda. Situações: rascunho → aguardando aprovação → aprovado → em processamento → enviado → entregue (mais ajustes, rejeitado e cancelado). Só `staff_convert_order` gera venda, chamando `create_sale` na mesma transação; a repetição é protegida pela trava do pedido e por `converted_sale_id`. Cancelar a venda cancela o pedido. `order_approvals` registra cada passo. O administrador emite pedido sem aprovação (`admin_create_order`, botão **Novo pedido** em Pedidos e **Fazer novo pedido** na conversa do WhatsApp): ele nasce aprovado, com o representante do cliente, se houver.
 
 ### Indicadores e notificações
 
