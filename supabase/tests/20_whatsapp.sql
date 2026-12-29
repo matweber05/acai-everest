@@ -49,6 +49,7 @@ select tst.wa('5511970000002', '1, 3 e 4');
 select tst.wa('5511970000002', 'uns 2 mil');
 select tst.wa('5511970000002', 'toda semana');
 select tst.wa('5511970000002', 'Ana Souza');
+select tst.ok(tst.last_out('5511970000002') = 'E Ana, me conta: qual é o nome do seu estabelecimento?', 'pergunta usa o primeiro nome');
 select tst.wa('5511970000002', 'Açaí da Ana');
 select tst.ok((select contact_name = 'Ana Souza' and business_name = 'Açaí da Ana' and segment = 'acaiteria' and city = 'Santo André' and state = 'SP'
   and interested_products = array['acai_sorvetes','salgados','polpas'] and monthly_purchase_range = '1500_3000' and purchase_frequency = 'weekly'
@@ -59,7 +60,7 @@ select tst.ok(true, 'fluxo do anúncio conferido');
 select tst.wa('5511970000001', 'oi de novo');
 select tst.ok(tst.last_out('5511970000001') like 'Olá! Você está falando%', 'quem escreveu com o bot desligado recebe a saudação');
 select tst.ok((tst.conv('5511970000002')).referral->>'source_id' = '120210000', 'metadados do anúncio guardados');
-select tst.ok(tst.last_out('5511970000002') like 'Obrigado! Recebemos suas informações. Nossa equipe comercial da SAVIA%', 'mensagem final');
+select tst.ok(tst.last_out('5511970000002') like 'Obrigado, Ana! Recebemos suas informações. Nossa equipe comercial da SAVIA%', 'mensagem final com o nome');
 select tst.ok((select count(*) from public.notifications where kind = 'whatsapp' and title like '%qualificado%') >= 1, 'admin é avisado');
 select tst.wa('5511970000002', 'obrigada');
 select tst.wa('5511970000002', 'ok');
