@@ -1,5 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { Link, Navigate } from 'react-router-dom';
+import { Link, Navigate, useSearchParams } from 'react-router-dom';
+import ExpensesPage from './ExpensesPage';
+import { FinanceTabs } from './FinanceTabs';
 import {
   AlertTriangle, ArrowDownToLine, Banknote, Download, Landmark, HandCoins, Percent, PiggyBank, Receipt, ShoppingCart, TrendingDown, TrendingUp, Wallet,
 } from 'lucide-react';
@@ -59,6 +61,11 @@ type Tab = 'product' | 'category' | 'channel' | 'payment' | 'expenses' | 'losses
 type Sort = 'revenue' | 'profit' | 'margin' | 'quantity';
 
 export default function FinancePage() {
+  const [params] = useSearchParams();
+  return params.get('aba') === 'despesas' ? <ExpensesPage /> : <Summary />;
+}
+
+function Summary() {
   const { storeId, store, isAdmin } = useStore();
   const [preset, setPreset] = useState<PeriodPreset>('30d');
   const [custom, setCustom] = useState(() => { const p = periodFromPreset('30d'); return { from: p.from, to: p.to }; });
@@ -88,6 +95,7 @@ export default function FinancePage() {
           </div>
         }
       />
+      <FinanceTabs />
       {error ? <Card><ErrorState error={error} onRetry={() => refetch()} /></Card> : isLoading || !data ? (
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{Array.from({ length: 12 }).map((_, i) => <Skeleton key={i} className="h-[104px] rounded-2xl" />)}</div>
       ) : <Content d={data} period={period} tab={tab} setTab={setTab} sort={sort} setSort={setSort} />}
@@ -132,7 +140,7 @@ function Content({ d, period, tab, setTab, sort, setSort }: { d: Financials; per
         <Stat icon={<TrendingDown className="h-4 w-4" />} label="Perdas de estoque" tone={k.losses > 0 ? 'red' : 'leaf'} value={formatBRL(k.losses)} hint="perda, vencido, avaria e ajustes (a custo)" />
         <Stat icon={<HandCoins className="h-4 w-4" />} label="Consumo interno" tone="mango" value={formatBRL(k.internal_use)} hint="saídas de consumo (a custo)" />
         <Stat icon={<Landmark className="h-4 w-4" />} label="Despesas operacionais" tone="mango" value={formatBRL(k.expenses_total)}
-          hint={k.expenses_total > 0 ? `${formatBRL(k.expenses_recurring)} fixas · ${formatBRL(k.expenses_oneoff)} avulsas` : <>nenhuma no período · <Link to="/despesas" className="underline">cadastrar</Link></>} />
+          hint={k.expenses_total > 0 ? `${formatBRL(k.expenses_recurring)} fixas · ${formatBRL(k.expenses_oneoff)} avulsas` : <>nenhuma no período · <Link to="/financeiro?aba=despesas" className="underline">cadastrar</Link></>} />
       </section>
 
       <section aria-label="Lucro líquido e compras" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -283,10 +291,10 @@ function ByProduct({ d, sort, totalProfit }: { d: Financials; sort: Sort; totalP
 function Expenses({ d }: { d: Financials }) {
   const total = d.kpis.expenses_total;
   if (!d.expenses.length) return <EmptyState icon={<Landmark className="h-7 w-7" />} title="Nenhuma despesa no período" description="Cadastre aluguel, salários, energia e outros custos para chegar ao lucro líquido."
-    action={<Link to="/despesas"><Button><Landmark className="h-4 w-4" />Cadastrar despesas</Button></Link>} />;
+    action={<Link to="/financeiro?aba=despesas"><Button><Landmark className="h-4 w-4" />Cadastrar despesas</Button></Link>} />;
   return (
     <>
-      <div className="flex justify-end px-3 pt-3"><Link to="/despesas"><Button variant="secondary" size="sm">Gerenciar despesas</Button></Link></div>
+      <div className="flex justify-end px-3 pt-3"><Link to="/financeiro?aba=despesas"><Button variant="secondary" size="sm">Gerenciar despesas</Button></Link></div>
       <Table>
         <THead><tr><TH>Categoria</TH><TH className="text-right">Lançamentos</TH><TH className="text-right">Valor</TH><TH className="text-right">% das despesas</TH><TH className="text-right">% da receita</TH></tr></THead>
         <TBody>

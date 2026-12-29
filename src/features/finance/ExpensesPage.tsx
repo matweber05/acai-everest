@@ -17,6 +17,7 @@ import { Badge } from '@/components/ui/badge';
 import { Dialog } from '@/components/ui/dialog';
 import { ConfirmDialog } from '@/components/ui/confirm';
 import { Field, Input, Select, Textarea } from '@/components/ui/form';
+import { FinanceTabs } from './FinanceTabs';
 import { EmptyState, ErrorState, PageHeader, SearchInput, Spinner } from '@/components/ui/misc';
 import { Pagination, Table, TBody, TD, TH, THead, TR, usePagination } from '@/components/ui/table';
 import type { Expense, ExpenseCategory } from '@/types/db';
@@ -110,8 +111,9 @@ export default function ExpensesPage() {
 
   return (
     <>
-      <PageHeader title="Despesas" description="Custos da operação que não são mercadoria: aluguel, salários, energia, impostos… Entram no lucro líquido do Financeiro."
+      <PageHeader title="Financeiro" description="Despesas: custos da operação que não são mercadoria, como aluguel, salários, energia e impostos. Entram no lucro líquido."
         actions={<Button onClick={() => setEdit({ open: true, e: null })}><Plus className="h-4 w-4" />Nova despesa</Button>} />
+      <FinanceTabs />
       <div className="mb-4 grid grid-cols-2 gap-3">
         <Card className="p-4"><p className="text-[12.5px] font-medium text-ink-muted">Despesas deste mês</p><p className="mt-1 text-[22px] font-bold tabular">{formatBRL(month)}</p></Card>
         <Card className="p-4"><p className="text-[12.5px] font-medium text-ink-muted">Fixas mensais ativas</p><p className="mt-1 text-[22px] font-bold tabular">{formatBRL(fixed)}</p></Card>

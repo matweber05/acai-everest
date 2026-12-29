@@ -3,7 +3,7 @@ import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import * as D from '@radix-ui/react-dialog';
 import {
   ArrowDownToLine, ArrowUpFromLine, BarChart3, Boxes, ChevronDown, LayoutDashboard, LogOut, Menu, Package, Plus,
-  MessageCircle, ReceiptText, Settings, TrendingUp, Inbox, Briefcase, ClipboardList, Wallet, Landmark, ShoppingCart, Truck, Users, X, History, Repeat,
+  MessageCircle, ReceiptText, Settings, TrendingUp, Inbox, Briefcase, ClipboardList, Wallet, ShoppingCart, Truck, Users, X, History, Repeat,
 } from 'lucide-react';
 import { NotificationBell } from '@/components/NotificationBell';
 import { isUnread, useSeen } from '@/features/whatsapp/unread';
@@ -32,7 +32,6 @@ const NAV = [
   { to: '/compras', label: 'Compras', icon: ShoppingCart },
   { to: '/fornecedores', label: 'Fornecedores', icon: Truck },
   { to: '/financeiro', label: 'Financeiro', icon: Wallet, adminOnly: true },
-  { to: '/despesas', label: 'Despesas', icon: Landmark, adminOnly: true },
   { to: '/relatorios', label: 'Relatórios', icon: BarChart3 },
   { to: '/configuracoes', label: 'Usuários e configurações', icon: Settings },
 ];
