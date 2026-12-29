@@ -13,6 +13,7 @@ import { Dialog } from '@/components/ui/dialog';
 import { Field, Input } from '@/components/ui/form';
 import { EmptyState, ErrorState, PageHeader, SearchInput, Spinner } from '@/components/ui/misc';
 import { Pagination, Table, TBody, TD, TH, THead, TR, usePagination } from '@/components/ui/table';
+import { StartConversationButton } from '@/features/whatsapp/StartConversationButton';
 import type { RepCustomer } from '@/types/db';
 
 export function RepWalletPage({ storeId }: { storeId: string }) {
@@ -81,6 +82,8 @@ function CustomerDialog({ storeId, customer: c, onClose }: { storeId: string; cu
       footer={<><Button variant="secondary" onClick={onClose}>Fechar</Button>
         {c.active && <Button variant="accent" onClick={() => navigate(`/pedidos?cliente=${c.id}`)}>Solicitar pedido</Button>}<Button onClick={onSave} loading={save.isPending}>Salvar</Button></>}>
       <div className="space-y-4">
+        {(c.phone_mobile || c.phone_landline) && <StartConversationButton storeId={storeId}
+          initial={{ phone: (c.phone_mobile || c.phone_landline || '').replace(/\D/g, ''), name: c.contact_name || c.name, company: c.trade_name || c.name, customerId: c.id }} />}
         <div className="grid gap-3 sm:grid-cols-2">
           {FIELDS.map(([k, label, max]) => (
             <Field key={k} label={label}>{(p) => <Input {...p} maxLength={max} value={form[k]} onChange={(e) => setForm((f) => ({ ...f, [k]: e.target.value }))} />}</Field>

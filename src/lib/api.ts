@@ -304,7 +304,7 @@ export const useWaConversation = (storeId: string, id?: string | null) =>
 export const useWaTemplates = (storeId: string) =>
   useQuery({
     queryKey: ['wa-templates', storeId],
-    queryFn: () => unwrap<WaTemplate[]>(supabase.rpc('admin_wa_templates', { p_store: storeId })),
+    queryFn: () => unwrap<WaTemplate[]>(supabase.rpc('wa_templates', { p_store: storeId })),
   });
 
 export const useWaLookup = (storeId: string, phone: string, leadId?: string, customerId?: string) =>

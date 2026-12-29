@@ -54,7 +54,10 @@ end $$;
 do $$
 declare f record; v_args text; v_known text[] := array[
   'is_store_member', 'is_store_admin', 'is_any_store_admin', 'current_role_in_store', 'can_bootstrap_store',
-  'create_store', 'list_b2b_leads', 'update_b2b_lead', 'convert_b2b_lead', 'submit_b2b_lead', 'my_rep_memberships'];
+  'create_store', 'list_b2b_leads', 'update_b2b_lead', 'convert_b2b_lead', 'submit_b2b_lead', 'my_rep_memberships',
+  -- conversas do WhatsApp: o representante usa, só na própria carteira (cobertas em 25_rep_chat.sql)
+  'admin_wa_overview', 'admin_wa_conversation', 'admin_wa_take', 'admin_wa_release', 'admin_wa_send', 'admin_wa_send_media',
+  'admin_wa_lookup', 'admin_wa_start', 'wa_templates', '_wa_rep_object'];
 begin
   for f in
     select p.oid, p.proname, p.proargnames, p.proargtypes::oid[] as types

@@ -54,6 +54,10 @@ Apresentação e nome → aviso e aceite → tipo de estabelecimento → cidade/
 
 O lead é criado quando o contato aceita o aviso (ou pede uma pessoa) e é completado a cada resposta.
 
+## Quem atende
+
+O administrador vê todas as conversas. O representante vê e responde **só as da própria carteira** (cliente: dono do cadastro; lead: responsável), inclusive anexos, e pode chamar esses contatos com um modelo aprovado. Transferiu o contato, o acesso vai junto. Sem responsável, fica com o administrador. A regra está no banco (migration 044).
+
 ## Leads do site
 
 Quem envia o formulário da landing page recebe na hora o modelo `lead_site_boas_vindas` (primeiro nome e estabelecimento). Na primeira resposta, a Lila guarda o interesse, envia o catálogo em PDF, avisa os administradores e passa a conversa para a equipe. Sem resposta, o contato pode entrar no follow-up **Lead sem resposta**.

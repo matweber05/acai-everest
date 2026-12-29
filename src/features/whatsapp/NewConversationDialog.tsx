@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
+import { useAuth } from '@/contexts/AuthContext';
 import { useRepresentatives, useRpc, useWaLookup, useWaTemplates } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 import { Button } from '@/components/ui/button';
@@ -15,6 +16,7 @@ export function NewConversationDialog({ storeId, initial = {}, onClose, onDone }
   storeId: string; initial?: ConversationContact; onClose: () => void; onDone?: (conversationId: string) => void;
 }) {
   const qc = useQueryClient();
+  const { isAdmin } = useAuth();
   const [form, setForm] = useState({ phone: initial.phone ?? '', name: initial.name ?? '', company: initial.company ?? '', rep: '' });
   const [templateKey, setTemplateKey] = useState('');
   const [values, setValues] = useState<Record<string, string>>({});
@@ -25,7 +27,7 @@ export function NewConversationDialog({ storeId, initial = {}, onClose, onDone }
   const lookup = useWaLookup(storeId, form.phone, initial.leadId, initial.customerId);
   const found = lookup.data;
   const { data: templates = [] } = useWaTemplates(storeId);
-  const { data: reps = [] } = useRepresentatives(storeId);
+  const { data: reps = [] } = useRepresentatives(storeId, isAdmin);
   const start = useRpc<Record<string, unknown>, { conversation_id: string }>('admin_wa_start');
 
   const sync = async () => {
@@ -33,14 +35,16 @@ export function NewConversationDialog({ storeId, initial = {}, onClose, onDone }
     try { await waAdmin({ action: 'templates', store_id: storeId }); setSyncError(null); await qc.invalidateQueries({ queryKey: ['wa-templates'] }); }
     catch (e) { setSyncError(errorMessage(e)); } finally { setSyncing(false); }
   };
-  useEffect(() => { void sync(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (isAdmin) void sync(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const usable = templates.filter((t) => t.supported);
   const template = usable.find((t) => `${t.name}|${t.language}` === templateKey);
   const known = !!(found?.lead || found?.customer);
   const optedOut = !!found?.conversation?.opted_out;
+  // representante só fala com contatos já cadastrados na própria carteira
+  const blocked = !isAdmin && (!!found?.denied || (!!found?.valid && !known));
   const filled = template?.variables.every((v) => values[`${v.component}:${v.key}`]?.trim());
-  const valid = !!found?.valid && (known || form.name.trim().length >= 3) && (!template || (!!filled && optIn && !optedOut));
+  const valid = !!found?.valid && !blocked && (known || form.name.trim().length >= 3) && (!template || (!!filled && optIn && !optedOut));
   const fill = (text: string, component: string) => text.replace(/\{\{\s*([a-z0-9_]+)\s*\}\}/gi, (all, key) => values[`${component}:${key}`] || all);
 
   const submit = () => start.mutateAsync({ p_store: storeId, p_data: {
@@ -69,7 +73,7 @@ export function NewConversationDialog({ storeId, initial = {}, onClose, onDone }
           <Field label="Telefone com DDD" required>{(a) => <Input {...a} inputMode="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />}</Field>
           <Field label="Nome do contato" required={!known}>{(a) => <Input {...a} maxLength={120} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />}</Field>
           <Field label="Empresa">{(a) => <Input {...a} maxLength={120} value={form.company} disabled={known} onChange={(e) => setForm({ ...form, company: e.target.value })} />}</Field>
-          {found?.valid && !known && (
+          {isAdmin && found?.valid && !known && (
             <Field label="Vendedor responsável">{(a) => (
               <Select {...a} value={form.rep} onChange={(e) => setForm({ ...form, rep: e.target.value })}>
                 <option value="">Sem responsável</option>
@@ -78,7 +82,8 @@ export function NewConversationDialog({ storeId, initial = {}, onClose, onDone }
             )}</Field>
           )}
         </div>
-        {found?.valid && (
+        {blocked && <p className="rounded-xl bg-amber-50 p-3 text-[13px] text-amber-900" role="status">Só dá para conversar com contatos da sua carteira.</p>}
+        {found?.valid && !blocked && (
           <p className="rounded-xl bg-surface p-3 text-[13px]" role="status">
             {known ? [found.lead && `Lead encontrado: ${found.lead.business_name} (${found.lead.contact_name})`,
               found.customer && `Cliente ${found.customer.code}: ${found.customer.name}`, `Vendedor: ${found.representative_name ?? 'sem responsável'}`].filter(Boolean).join(' · ')
@@ -95,10 +100,10 @@ export function NewConversationDialog({ storeId, initial = {}, onClose, onDone }
                 {usable.map((t) => <option key={`${t.name}|${t.language}`} value={`${t.name}|${t.language}`}>{t.name} ({t.language})</option>)}
               </Select>
             )}</Field>
-            <Button variant="secondary" onClick={sync} loading={syncing} aria-label="Atualizar modelos"><RefreshCw className="h-4 w-4" /></Button>
+            {isAdmin && <Button variant="secondary" onClick={sync} loading={syncing} aria-label="Atualizar modelos"><RefreshCw className="h-4 w-4" /></Button>}
           </div>
           {syncError && <p className="text-[12.5px] text-ink-muted">Não foi possível atualizar os modelos: {syncError}</p>}
-          {!syncError && !syncing && usable.length === 0 && <p className="text-[12.5px] text-ink-muted">Nenhum modelo aprovado disponível. Crie e aprove um no Gerenciador do WhatsApp.</p>}
+          {!syncError && !syncing && usable.length === 0 && <p className="text-[12.5px] text-ink-muted">Nenhum modelo aprovado disponível{isAdmin ? '. Crie e aprove um no Gerenciador do WhatsApp.' : '. Peça à administração.'}</p>}
           {template && (
             <>
               <div className="grid gap-3 sm:grid-cols-2">

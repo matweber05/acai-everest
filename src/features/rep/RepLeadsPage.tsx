@@ -18,7 +18,8 @@ import { LeadBoard, LeadsViewToggle } from '@/features/leads/LeadBoard';
 import { LeadForm, leadIncomplete, leadValues } from '@/features/leads/LeadForm';
 import { LeadHistory } from '@/features/leads/LeadHistory';
 import { NewLeadDialog } from '@/features/leads/NewLeadDialog';
-import { fmtPhone, LEAD_TONE, leadPlace, useLeadsView, waLink } from '@/features/leads/shared';
+import { fmtPhone, LEAD_TONE, leadPlace, useLeadsView } from '@/features/leads/shared';
+import { StartConversationButton } from '@/features/whatsapp/StartConversationButton';
 import type { B2BLead, LeadStatus } from '@/types/db';
 
 const STATUSES = Object.keys(LEAD_STATUS_LABEL) as LeadStatus[];
@@ -109,10 +110,10 @@ function Board({ storeId, rows, onOpen, onConvert }: { storeId: string; rows: B2
   return (
     <LeadBoard rows={rows} onOpen={onOpen} onMove={move} targets={(l) => (l.customer_id ? [] : STATUSES)}
       whatsapp={(l) => (
-        <a href={waLink(l)} target="_blank" rel="noopener noreferrer" aria-label={`WhatsApp de ${l.contact_name}`}
-          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-leaf-100 text-leaf-700 hover:bg-leaf-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-acai-400">
+        <StartConversationButton storeId={storeId} initial={{ phone: l.whatsapp, name: l.contact_name, company: l.business_name, leadId: l.id }}
+          aria-label={`WhatsApp de ${l.contact_name}`} variant="ghost" className="!h-7 !w-7 shrink-0 !px-0 bg-leaf-100 !text-leaf-700 hover:!bg-leaf-300">
           <MessageCircle className="h-4 w-4" />
-        </a>
+        </StartConversationButton>
       )} />
   );
 }
@@ -131,7 +132,7 @@ function RepLeadDialog({ storeId, lead, onClose, onConvert }: { storeId: string;
       footer={<><Button variant="secondary" onClick={onClose}>Fechar</Button><Button onClick={onSave} loading={save.isPending} disabled={leadIncomplete(values)}>Salvar</Button></>}>
       <div className="space-y-4">
         <div className="flex flex-wrap gap-2">
-          <a href={waLink(lead)} target="_blank" rel="noopener noreferrer"><Button variant="success" size="sm"><MessageCircle className="h-4 w-4" />Chamar no WhatsApp</Button></a>
+          <StartConversationButton storeId={storeId} initial={{ phone: lead.whatsapp, name: lead.contact_name, company: lead.business_name, leadId: lead.id }} />
           {converted ? <Badge tone="success">Já é cliente</Badge> : <Button variant="secondary" size="sm" onClick={onConvert}><UserPlus className="h-4 w-4" />Cadastrar como cliente</Button>}
         </div>
         <Field label="Situação do atendimento">

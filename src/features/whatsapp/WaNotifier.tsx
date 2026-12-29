@@ -49,7 +49,7 @@ function StoreWatcher({ storeId }: { storeId: string }) {
   return null;
 }
 
-/** Avisa de mensagem nova em qualquer tela, para todas as lojas em que a pessoa é administradora. */
+/** Avisa de mensagem nova em qualquer tela. O banco só devolve ao representante as conversas da carteira dele. */
 export function WaNotifier() {
   const { memberships } = useAuth();
   useEffect(() => {
@@ -57,5 +57,5 @@ export function WaNotifier() {
     events.forEach((e) => window.addEventListener(e, unlockSound));
     return () => events.forEach((e) => window.removeEventListener(e, unlockSound));
   }, []);
-  return <>{memberships.filter((m) => m.role === 'admin').map((m) => <StoreWatcher key={m.store.id} storeId={m.store.id} />)}</>;
+  return <>{memberships.filter((m) => m.role === 'admin' || m.role === 'representative').map((m) => <StoreWatcher key={m.store.id} storeId={m.store.id} />)}</>;
 }

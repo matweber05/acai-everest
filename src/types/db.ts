@@ -449,6 +449,7 @@ export interface WaTemplate {
 }
 export interface WaLookup {
   valid: boolean;
+  denied?: boolean;
   lead?: { id: string; contact_name: string; business_name: string } | null;
   customer?: { id: string; code: string; name: string; contact_name: string | null } | null;
   conversation?: { id: string; opted_out: boolean; window_open: boolean } | null;

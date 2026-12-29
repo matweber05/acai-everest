@@ -10,6 +10,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { Field, Textarea } from '@/components/ui/form';
+import { StartConversationButton } from '@/features/whatsapp/StartConversationButton';
 import { EXEC_STATUS, MESSAGE_STATUS, type Execution } from './data';
 
 type Action = 'pause' | 'cancel' | 'resume' | 'approve' | 'result' | 'run_now';
@@ -83,8 +84,9 @@ export function ExecutionList({ storeId, items, role = 'admin', canManage = true
               {stopped.includes(e.status) && role === 'admin' && <Button size="sm" variant="secondary" loading={busy === e.id} onClick={() => void run(e, 'resume')}>Retomar</Button>}
               {[...active, ...stopped].includes(e.status) && canManage && <Button size="sm" variant="ghost" onClick={() => setAsking({ e, action: 'cancel' })}>Cancelar</Button>}
               <Button size="sm" variant="ghost" onClick={() => { setNote(e.result ?? ''); setAsking({ e, action: 'result' }); }}>Registrar resultado</Button>
-              {role === 'admin' && e.conversation_id && <Link className="inline-flex items-center gap-1 text-[13px] font-medium text-acai-700" to={`/whatsapp?conversa=${e.conversation_id}`}><MessageCircle className="h-4 w-4" />Abrir conversa</Link>}
-              {role === 'rep' && e.phone && <a className="inline-flex items-center gap-1 text-[13px] font-medium text-acai-700" href={`https://wa.me/${e.phone}`} target="_blank" rel="noopener noreferrer"><MessageCircle className="h-4 w-4" />Chamar no WhatsApp</a>}
+              {e.conversation_id && <Link className="inline-flex items-center gap-1 text-[13px] font-medium text-acai-700" to={`/whatsapp?conversa=${e.conversation_id}`}><MessageCircle className="h-4 w-4" />Abrir conversa</Link>}
+              {role === 'rep' && !e.conversation_id && e.phone && <StartConversationButton storeId={storeId} variant="ghost"
+                initial={{ phone: e.phone.replace(/^55/, ''), name: e.contact_label, leadId: e.lead_id ?? undefined, customerId: e.customer_id ?? undefined }} />}
               {reps && (
                 <select aria-label={`Responsável por ${e.contact_label}`} className="ml-auto h-8 rounded-lg border border-line bg-white px-2 text-[12.5px]" value={e.representative_id ?? ''}
                   onChange={(x) => void run(e, 'assign', { p_representative: x.target.value || null })}>
