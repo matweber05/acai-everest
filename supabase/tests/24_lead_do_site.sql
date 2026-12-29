@@ -37,6 +37,7 @@ select tst.wa('5511970008002', 'Batatas e salgados', 'Batatas e salgados');
 select tst.ok((tst.conv('5511970008002')).mode = 'human' and (tst.conv('5511970008002')).step = 'done', 'resposta passa para a equipe');
 select tst.ok((select interested_products = array['batatas','salgados'] from tst.lead_of('5511970008002')), 'interesse vai para o lead');
 select tst.ok(tst.last_out('5511970008002') like 'Ótima escolha, Tina! Segue o nosso catálogo de açaí e cupuaçu.%outros produtos%', 'avisa o que o catálogo cobre');
+select tst.ok(tst.last_out('5511970008002') like '%virar nosso cliente! 💜', 'despedida para o lead do site');
 select tst.ok((select media->>'filename' = 'Catalogo.pdf' and media->>'kind' = 'document' from public.whatsapp_messages
   where conversation_id = (tst.conv('5511970008002')).id order by id desc limit 1), 'catálogo anexado');
 select tst.ok(exists (select 1 from public.notifications where title = 'Lead do site respondeu no WhatsApp' and body like 'Açaí da Tina%'), 'vendedor recebe o resumo');

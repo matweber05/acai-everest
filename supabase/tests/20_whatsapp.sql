@@ -62,6 +62,7 @@ select tst.wa('5511970000001', 'oi de novo');
 select tst.ok(tst.last_out('5511970000001') like 'Oi! Eu sou a Lila%', 'quem escreveu com o bot desligado recebe a saudação');
 select tst.ok((tst.conv('5511970000002')).referral->>'source_id' = '120210000', 'metadados do anúncio guardados');
 select tst.ok(tst.last_out('5511970000002') like 'Prontinho, Ana! Obrigada pelas respostas 💜 Nossa equipe comercial da SAVIA%', 'mensagem final com o nome');
+select tst.ok(tst.last_out('5511970000002') like '%não vejo a hora de você virar nosso cliente! 💜', 'despedida no fim do questionário');
 select tst.ok((select count(*) from public.notifications where kind = 'whatsapp' and title like '%qualificado%') >= 1, 'admin é avisado');
 select tst.wa('5511970000002', 'obrigada');
 select tst.wa('5511970000002', 'ok');
