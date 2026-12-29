@@ -84,7 +84,10 @@ export function ConversationView({ storeId, id, title, onBack }: { storeId: stri
             <Avatar name={title} />
             <span className="min-w-0">
               <span className="block truncate text-[15.5px] font-medium text-[#111b21]">{title}</span>
-              <span className="block truncate text-[12.5px] text-[#667781]">{[c.phone && `+${c.phone}`, c.mode === 'human' ? `com ${data.assigned_name ?? 'a equipe'}` : 'com o bot', c.is_test && 'teste'].filter(Boolean).join(' · ')}</span>
+              <span className="block truncate text-[12.5px] text-[#667781]">{[c.phone && `+${c.phone}`, data.representative_name ? `Representante: ${data.representative_name}` : 'Sem representante',
+                // quem assumiu só aparece quando não é o próprio representante
+                c.mode === 'bot' ? 'com a Lila' : data.assigned_name !== data.representative_name && `assumida por ${data.assigned_name ?? 'a equipe'}`,
+                c.is_test && 'teste'].filter(Boolean).join(' · ')}</span>
             </span>
           </button>
           {!c.is_test && <span className="hidden shrink-0 xl:block"><WindowStatus lastInboundAt={c.last_inbound_at} /></span>}
@@ -120,7 +123,7 @@ export function ConversationView({ storeId, id, title, onBack }: { storeId: stri
             {c.opted_out_at && <Badge tone="danger">Pediu para parar</Badge>}
             {c.is_test ? <Badge tone="danger">Teste</Badge> : <WindowStatus lastInboundAt={c.last_inbound_at} />}
           </div>
-          <p><span className="text-ink-muted">Vendedor responsável:</span> {data.representative_name ?? 'sem responsável'}</p>
+          <p><span className="text-ink-muted">Representante:</span> {data.representative_name ?? 'sem representante'}</p>
           {c.handoff_reason && <p><span className="text-ink-muted">Motivo:</span> {c.handoff_reason}</p>}
           <p><span className="text-ink-muted">Primeira mensagem:</span> {formatDateTime(c.first_message_at)}</p>
           <p><span className="text-ink-muted">Privacidade:</span> {c.consent_at ? `aceitou o aviso ${c.privacy_notice_version} em ${formatDateTime(c.consent_at)}` : 'aviso ainda não aceito'}</p>

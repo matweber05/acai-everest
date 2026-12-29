@@ -17,7 +17,7 @@ const when = (iso: string) => (dayLabel(iso) === 'Hoje' ? new Date(iso).toLocale
 const waiting = (c: WaConversationRow) => c.mode === 'human' && c.last_direction === 'in' && !c.opted_out_at;
 
 type Filter = 'all' | 'waiting' | 'team' | 'bot';
-const FILTERS: [Filter, string][] = [['all', 'Todas'], ['waiting', 'Aguardando'], ['team', 'Com a equipe'], ['bot', 'Com o bot']];
+const FILTERS: [Filter, string][] = [['all', 'Todas'], ['waiting', 'Aguardando'], ['team', 'Com a equipe'], ['bot', 'Com a Lila']];
 
 export function ChatList({ storeId, rows: all, openId, onOpen, onNew }: { storeId: string; rows: WaConversationRow[]; openId: string | null; onOpen: (id: string) => void; onNew: () => void }) {
   const seen = useSeen(storeId);
@@ -75,6 +75,7 @@ export function ChatList({ storeId, rows: all, openId, onOpen, onNew }: { storeI
                     {isUnread(c, seen) ? <span className="shrink-0 rounded-full bg-[#25d366] px-2 py-0.5 text-[10.5px] font-bold text-white">nova</span>
                       : waiting(c) && <span className="h-3 w-3 shrink-0 rounded-full bg-[#25d366]" aria-label="Aguardando resposta" />}
                   </span>
+                  <span className="block truncate text-[12px] text-[#667781]">{c.representative_name ? `Representante: ${c.representative_name}` : 'Sem representante'}</span>
                   <span className="mt-1 flex flex-wrap gap-1">
                     <Badge tone={QUALIFICATION_TONE[c.qualification_status]}>{QUALIFICATION_LABEL[c.qualification_status]}</Badge>
                     {c.failed_count > 0 && <Badge tone="danger">Falha no envio</Badge>}
