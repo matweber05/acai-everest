@@ -54,6 +54,12 @@ Apresentação e nome → aviso e aceite → tipo de estabelecimento → cidade/
 
 O lead é criado quando o contato aceita o aviso (ou pede uma pessoa) e é completado a cada resposta.
 
+## Leads do site
+
+Quem envia o formulário da landing page recebe na hora o modelo `lead_site_boas_vindas` (primeiro nome e estabelecimento). Na primeira resposta, a Lila guarda o interesse, envia o catálogo em PDF, avisa os administradores e passa a conversa para a equipe. Sem resposta, o contato pode entrar no follow-up **Lead sem resposta**.
+
+Liga em **WhatsApp → Conexão → Leads do site**, onde o catálogo também é trocado. Exige o modelo aprovado. Em produção, rodar `supabase/lp_kick.sql` para o envio imediato.
+
 ## Conversas iniciadas pela equipe
 
 **WhatsApp → Nova conversa**, ou o botão **Conversa no CRM** no lead e no cliente (só administradores).

@@ -81,4 +81,4 @@ export const QUALIFICATION_TONE = { in_progress: 'info', qualified: 'success', n
 export const PRODUCT_INTEREST_LABEL = { acai_sorvetes: 'Açaí e sorvetes', batatas: 'Batatas congeladas', salgados: 'Coxinhas e salgados', polpas: 'Polpas de frutas', outros: 'Outros congelados', catalogo: 'Conhecendo o catálogo' } as const;
 export const PURCHASE_RANGE_LABEL = { up_to_500: 'Até R$ 500', '500_1500': 'R$ 500–1.500', '1500_3000': 'R$ 1.500–3.000', '3000_5000': 'R$ 3.000–5.000', over_5000: 'Acima de R$ 5.000', unknown: 'Ainda não sabe' } as const;
 export const PURCHASE_FREQUENCY_LABEL = { weekly: 'Toda semana', biweekly: 'A cada 15 dias', monthly: 'Uma vez por mês', occasional: 'Compra eventual', starting: 'Começando o negócio', unknown: 'Não informada' } as const;
-export const WA_SOURCE_LABEL = { organic: 'WhatsApp orgânico', meta_ads: 'Anúncio da Meta', referral: 'Publicação (referral)', manual: 'Iniciada pela equipe' } as const;
+export const WA_SOURCE_LABEL = { organic: 'WhatsApp orgânico', meta_ads: 'Anúncio da Meta', referral: 'Publicação (referral)', manual: 'Iniciada pela equipe', site: 'Formulário do site' } as const;

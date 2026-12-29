@@ -441,7 +441,7 @@ export type QualificationStatus = 'in_progress' | 'qualified' | 'needs_human' | 
 export type ProductInterest = 'acai_sorvetes' | 'batatas' | 'salgados' | 'polpas' | 'outros' | 'catalogo';
 export type PurchaseRange = 'up_to_500' | '500_1500' | '1500_3000' | '3000_5000' | 'over_5000' | 'unknown';
 export type PurchaseFrequency = 'weekly' | 'biweekly' | 'monthly' | 'occasional' | 'starting' | 'unknown';
-export type WaSource = 'organic' | 'meta_ads' | 'referral' | 'manual';
+export type WaSource = 'organic' | 'meta_ads' | 'referral' | 'manual' | 'site';
 
 export interface WaTemplate {
   name: string; language: string; category: string | null; body: string; header: string | null; footer: string | null;
@@ -458,6 +458,7 @@ export interface WaLookup {
 export interface WaSettings {
   enabled: boolean; company_name: string; privacy_policy_url: string | null; privacy_notice_version: string;
   coverage_areas: string[]; session_timeout_hours: number;
+  lp_enabled: boolean; lp_template: string; catalog_path: string | null; catalog_name: string | null;
   last_check_at: string | null; last_check_ok: boolean | null; last_check_detail: string | null;
   last_webhook_at: string | null; last_success_at: string | null; last_error_at: string | null; last_error: string | null;
 }

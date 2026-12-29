@@ -10,6 +10,7 @@ import { Card, CardBody, CardHeader } from '@/components/ui/card';
 import { Field, Input, Switch, Textarea } from '@/components/ui/form';
 import type { WaSettings } from '@/types/db';
 import { waAdmin } from './api';
+import { SiteLeadCard } from './SiteLeadCard';
 
 interface CheckResult { ok: boolean; checks: { label: string; ok: boolean; detail?: string }[] }
 
@@ -76,6 +77,7 @@ export function ConnectionTab({ storeId, settings }: { storeId: string; settings
           <div className="flex justify-end"><Button onClick={onSave} loading={save.isPending}>Salvar</Button></div>
         </CardBody>
       </Card>
+      <SiteLeadCard storeId={storeId} settings={settings} />
     </div>
   );
 }

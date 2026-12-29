@@ -30,3 +30,4 @@ psql -q -o /dev/null -v ON_ERROR_STOP=1 -d "$DB" -f tests/20_whatsapp.sql 2>&1 |
 bash tests/21_whatsapp_concurrency.sh "$DB"
 psql -q -o /dev/null -v ON_ERROR_STOP=1 -d "$DB" -f tests/22_follow_up.sql 2>&1 | sed "s/^psql:[^ ]* WARNING:  /  /"
 psql -q -o /dev/null -v ON_ERROR_STOP=1 -d "$DB" -f tests/23_admin_edita_lead.sql 2>&1 | sed "s/^psql:[^ ]* WARNING:  /  /"
+psql -q -o /dev/null -v ON_ERROR_STOP=1 -d "$DB" -f tests/24_lead_do_site.sql 2>&1 | sed "s/^psql:[^ ]* WARNING:  /  /"

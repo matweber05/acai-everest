@@ -10,6 +10,9 @@ select cron.schedule('follow-up', '* * * * *', $$
       'x-worker-secret', (select decrypted_secret from vault.decrypted_secrets where name = 'followup_worker_secret')),
     body := '{}'::jsonb)
   where exists (select 1 from public.follow_up_settings where sending_enabled)
+     -- ou há mensagem de lead do site que não saiu na hora
+     or exists (select 1 from public.whatsapp_messages m join public.whatsapp_conversations c on c.id = m.conversation_id
+                 where m.status = 'queued' and c.lp_sent_at is not null)
 $$);
 
 -- Para desligar: select cron.unschedule('follow-up');
