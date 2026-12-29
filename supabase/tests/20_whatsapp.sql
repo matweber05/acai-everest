@@ -36,7 +36,9 @@ select set_config('request.jwt.claims', '{}', false);   -- o webhook não tem us
 -- ---------- fluxo completo ----------
 select tst.wa('5511970000002', 'Olá', null, 'wamid.a1',
   '{"source_type":"ad","source_id":"120210000","headline":"Congelados para o seu negócio"}');
-select tst.ok(tst.last_out('5511970000002') like 'Olá! Você está falando com a SAVIA%https://exemplo.test/privacidade%', 'saudação com aviso e política');
+select tst.ok(tst.last_out('5511970000002') like 'Oi! Eu sou a Lila, assistente virtual da SAVIA%como você se chama?', 'a Lila se apresenta e pergunta o nome');
+select tst.wa('5511970000002', 'Ana Souza');
+select tst.ok(tst.last_out('5511970000002') like 'Prazer, Ana!%https://exemplo.test/privacidade%', 'aviso e política, já pelo nome');
 select tst.ok((tst.lead_of('5511970000002')).id is null, 'sem consentimento ainda não há lead');
 select tst.wa('5511970000002', 'Sim, pode', 'consent:yes');
 select tst.ok((tst.lead_of('5511970000002')).qualification_status = 'in_progress', 'lead em andamento após o aceite');
@@ -48,8 +50,7 @@ select tst.wa('5511970000002', 'santo andré - sp');
 select tst.wa('5511970000002', '1, 3 e 4');
 select tst.wa('5511970000002', 'uns 2 mil');
 select tst.wa('5511970000002', 'toda semana');
-select tst.wa('5511970000002', 'Ana Souza');
-select tst.ok(tst.last_out('5511970000002') = 'E Ana, me conta: qual é o nome do seu estabelecimento?', 'pergunta usa o primeiro nome');
+select tst.ok(tst.last_out('5511970000002') = 'Para fechar, Ana: qual é o nome do seu estabelecimento?', 'pergunta usa o primeiro nome');
 select tst.wa('5511970000002', 'Açaí da Ana');
 select tst.ok((select contact_name = 'Ana Souza' and business_name = 'Açaí da Ana' and segment = 'acaiteria' and city = 'Santo André' and state = 'SP'
   and interested_products = array['acai_sorvetes','salgados','polpas'] and monthly_purchase_range = '1500_3000' and purchase_frequency = 'weekly'
@@ -58,9 +59,9 @@ select tst.ok((select contact_name = 'Ana Souza' and business_name = 'Açaí da 
   and consent_version = 'v1' and not out_of_coverage from tst.lead_of('5511970000002')), 'lead completo, com respostas, origem e consentimento');
 select tst.ok(true, 'fluxo do anúncio conferido');
 select tst.wa('5511970000001', 'oi de novo');
-select tst.ok(tst.last_out('5511970000001') like 'Olá! Você está falando%', 'quem escreveu com o bot desligado recebe a saudação');
+select tst.ok(tst.last_out('5511970000001') like 'Oi! Eu sou a Lila%', 'quem escreveu com o bot desligado recebe a saudação');
 select tst.ok((tst.conv('5511970000002')).referral->>'source_id' = '120210000', 'metadados do anúncio guardados');
-select tst.ok(tst.last_out('5511970000002') like 'Obrigado, Ana! Recebemos suas informações. Nossa equipe comercial da SAVIA%', 'mensagem final com o nome');
+select tst.ok(tst.last_out('5511970000002') like 'Prontinho, Ana! Obrigada pelas respostas 💜 Nossa equipe comercial da SAVIA%', 'mensagem final com o nome');
 select tst.ok((select count(*) from public.notifications where kind = 'whatsapp' and title like '%qualificado%') >= 1, 'admin é avisado');
 select tst.wa('5511970000002', 'obrigada');
 select tst.wa('5511970000002', 'ok');
@@ -72,6 +73,7 @@ select public.submit_b2b_lead('Beto Rocha', '11987000003', 'beto@x.com', 'Mercad
   'operating', 'unknown', null, true, 'v1');
 reset role;
 select tst.wa('551187000003', 'oi');          -- wa_id antigo, sem o 9
+select tst.wa('551187000003', 'Beto');
 select tst.wa('551187000003', 'sim');
 select tst.ok((select count(*) from public.b2b_leads where public._wa_national(whatsapp) = '11987000003') = 1, 'não duplica lead do mesmo telefone');
 select tst.wa('551187000003', 'restaurante');
@@ -81,22 +83,26 @@ select tst.ok((tst.conv('551187000003')).source = 'organic', 'sem referral é or
 
 -- ---------- inválidas ----------
 select tst.wa('5511970000004', 'oi');
+select tst.wa('5511970000004', 'bom dia');
+select tst.ok(tst.last_out('5511970000004') like 'Desculpa, não peguei seu nome%', 'cumprimento não vira nome');
+select tst.wa('5511970000004', 'meu nome é carla');
+select tst.ok((tst.lead_of('5511970000004')).id is null, 'informar o nome não cria lead antes do aceite');
 select tst.wa('5511970000004', 'sim');
 select tst.wa('5511970000004', 'xyz');
-select tst.ok(tst.last_out('5511970000004') like 'Não entendi%tipo do seu estabelecimento%', 'primeira inválida repete a pergunta');
+select tst.ok(tst.last_out('5511970000004') like 'Desculpa, Carla, não entendi%tipo do seu estabelecimento%', 'primeira inválida repete a pergunta');
 select tst.wa('5511970000004', 'qwerty');
 select tst.ok(tst.last_out('5511970000004') like 'Se preferir%', 'segunda oferece atendimento');
 select tst.wa('5511970000004', 'Continuar', 'help:continue');
-select tst.ok(tst.last_out('5511970000004') like 'Qual é o tipo%' and (tst.conv('5511970000004')).invalid_count = 0, 'pode continuar');
+select tst.ok(tst.last_out('5511970000004') like '%Qual é o tipo%' and (tst.conv('5511970000004')).invalid_count = 0, 'pode continuar');
 select tst.wa('5511970000004', 'a'), tst.wa('5511970000004', 'b'), tst.wa('5511970000004', 'c');
 select tst.ok((tst.conv('5511970000004')).mode = 'human' and (tst.lead_of('5511970000004')).qualification_status = 'needs_human', 'terceira transfere para humano');
 
 -- ---------- não sei, cobertura e incompleto ----------
-select tst.wa('5521970000005', 'oi'), tst.wa('5521970000005', 'sim');
+select tst.wa('5521970000005', 'oi'), tst.wa('5521970000005', 'Jo'), tst.wa('5521970000005', 'sim');
 select tst.wa('5521970000005', 'não sei');
 select tst.wa('5521970000005', 'Niterói/RJ');
 select tst.wa('5521970000005', 'pular'), tst.wa('5521970000005', 'não sei'), tst.wa('5521970000005', 'não sei');
-select tst.wa('5521970000005', 'Jo'), tst.wa('5521970000005', 'não sei');
+select tst.wa('5521970000005', 'não sei');
 select tst.ok((select qualification_status = 'incomplete' and out_of_coverage and segment is null and status = 'new'
   from tst.lead_of('5521970000005')), 'sem dados mínimos fica incompleto; fora da área é só marcado');
 
@@ -107,11 +113,11 @@ select tst.ok((tst.lead_of('5511970000006')).qualification_status = 'needs_human
 select tst.wa('5511970000006', 'alguém aí?');
 select tst.ok(tst.outs('5511970000006') = 1, 'bot fica calado no atendimento humano');
 
-select tst.wa('5511970000007', 'oi'), tst.wa('5511970000007', 'sim');
+select tst.wa('5511970000007', 'oi'), tst.wa('5511970000007', 'Rui'), tst.wa('5511970000007', 'sim');
 select tst.wa('5511970000007', 'PARAR');
-select tst.ok((tst.conv('5511970000007')).opted_out_at is not null and tst.last_out('5511970000007') like 'Pronto%', 'parar confirma o opt-out');
+select tst.ok((tst.conv('5511970000007')).opted_out_at is not null and tst.last_out('5511970000007') like 'Tudo bem, Rui,%', 'parar confirma o opt-out');
 select tst.wa('5511970000007', 'oi');
-select tst.ok(tst.outs('5511970000007') = 3, 'depois de parar não envia mais nada');
+select tst.ok(tst.outs('5511970000007') = 4, 'depois de parar não envia mais nada');
 select tst.wa('5511970000007', 'começar');
 select tst.ok((tst.conv('5511970000007')).opted_out_at is null and (tst.conv('5511970000007')).step = 'segment', 'volta quando pede');
 
@@ -121,7 +127,7 @@ select tst.ok((tst.conv('5511970000008')).handoff_reason = 'cliente insatisfeito
 -- ---------- contato sem telefone (nome de usuário do WhatsApp) ----------
 create or replace function tst.wau(p_user text, p_phone text, p_text text) returns jsonb language sql as $$
   select public.wa_ingest(null, p_phone, 'wamid.' || gen_random_uuid(), 'text', p_text, null, 'Usuária', null, now(), p_user) $$;
-select tst.wau('BR.111222333', null, 'oi'), tst.wau('BR.111222333', null, 'sim');
+select tst.wau('BR.111222333', null, 'oi'), tst.wau('BR.111222333', null, 'Bia'), tst.wau('BR.111222333', null, 'sim');
 select tst.ok((tst.conv('BR.111222333')).step = 'phone' and tst.last_out('BR.111222333') like '%telefone%', 'sem telefone, o bot pergunta');
 select tst.wau('BR.111222333', null, '(11) 97000-0010');
 select tst.ok((select whatsapp = '11970000010' and phone_e164 = '+5511970000010' and whatsapp_contact_id = 'BR.111222333'
@@ -131,7 +137,7 @@ select tst.ok((select count(*) from public.whatsapp_conversations where bsuid = 
   'quando o telefone aparece, continua a mesma conversa');
 
 -- ---------- abandono e retomada ----------
-select tst.wa('5511970000009', 'oi'), tst.wa('5511970000009', 'sim'), tst.wa('5511970000009', '2');
+select tst.wa('5511970000009', 'oi'), tst.wa('5511970000009', 'Lu'), tst.wa('5511970000009', 'sim'), tst.wa('5511970000009', '2');
 update public.whatsapp_conversations set last_inbound_at = now() - interval '30 hours' where wa_id = '5511970000009';
 select tst.login('mae@acai.test');
 set role authenticated;
@@ -139,8 +145,16 @@ select public.admin_wa_overview(tst.get('loja')::uuid);
 reset role;
 select tst.ok((tst.lead_of('5511970000009')).qualification_status = 'incomplete', 'abandono vira incompleto');
 select tst.wa('5511970000009', 'oi');
-select tst.ok(tst.last_out('5511970000009') like 'Que bom te ver%cidade%' and (tst.conv('5511970000009')).step = 'city'
+select tst.ok(tst.last_out('5511970000009') like 'Oi de novo, Lu!%cidade%' and (tst.conv('5511970000009')).step = 'city'
   and (tst.lead_of('5511970000009')).qualification_status = 'in_progress', 'retoma da mesma pergunta');
+
+-- ---------- conversa começada na ordem antiga ----------
+select tst.wa('5511970000040', 'oi');
+update public.whatsapp_conversations set step = 'consent' where wa_id = '5511970000040';
+select tst.wa('5511970000040', 'sim');
+select tst.ok((tst.conv('5511970000040')).step = 'name' and tst.last_out('5511970000040') like 'Antes de continuar%', 'quem já aceitou ainda é perguntado pelo nome');
+select tst.wa('5511970000040', 'Duda');
+select tst.ok((tst.conv('5511970000040')).step = 'segment', 'e segue o questionário');
 
 -- ---------- handoff pelo CRM ----------
 select tst.put('conv9', (tst.conv('5511970000009')).id::text);
@@ -175,6 +189,7 @@ reset role;
 -- ---------- simulador ----------
 set role authenticated;
 select public.admin_wa_simulate(tst.get('loja')::uuid, '11970000002', 'oi');
+select public.admin_wa_simulate(tst.get('loja')::uuid, '11970000002', 'Teste');
 select public.admin_wa_simulate(tst.get('loja')::uuid, '11970000002', 'sim');
 reset role;
 select tst.ok((select count(*) from public.b2b_leads where is_test) = 1

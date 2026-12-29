@@ -34,7 +34,9 @@ CRM ─► admin_wa_* (RPC, só admin)        CRM ─► whatsapp-admin ─► v
 
 ### Roteiro e regras
 
-Aviso e aceite → tipo de estabelecimento → cidade/UF → produtos → faixa mensal → frequência → nome → estabelecimento.
+A assistente virtual se chama Lila e chama a pessoa pelo primeiro nome.
+
+Apresentação e nome → aviso e aceite → tipo de estabelecimento → cidade/UF → produtos → faixa mensal → frequência → estabelecimento. O lead só é criado depois do aceite (ou quando há atendimento humano).
 
 | Situação | O que acontece |
 |---|---|

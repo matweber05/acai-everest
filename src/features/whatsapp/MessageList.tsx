@@ -77,7 +77,7 @@ export function Bubbles({ messages, onFetch }: { messages: WaMessage[]; onFetch?
             <div className={cn('relative min-w-0 max-w-[85%] rounded-lg px-2.5 py-1.5 text-[14.2px] leading-[1.35] text-[#111b21] shadow-[0_1px_0.5px_rgba(11,20,26,.13)] sm:max-w-[70%]',
               out ? 'self-end bg-[#d9fdd3]' : 'self-start bg-white', first && 'mt-1.5', first && (out ? 'rounded-tr-none' : 'rounded-tl-none'))}>
               {first && <span aria-hidden className={cn('absolute top-0 h-2.5 w-2', out ? '-right-2 bg-[#d9fdd3] [clip-path:polygon(0_0,100%_0,0_100%)]' : '-left-2 bg-white [clip-path:polygon(0_0,100%_0,100%_100%)]')} />}
-              {out && first && <p className="text-[12.5px] font-semibold text-acai-700">{m.author_name ?? 'Bot'}</p>}
+              {out && first && <p className="text-[12.5px] font-semibold text-acai-700">{m.author_name ?? 'Lila'}</p>}
               {m.media && <div className="mb-1"><Attachment media={m.media} onFetch={onFetch && !out ? () => onFetch(m) : undefined} /></div>}
               {text && <p className="whitespace-pre-wrap break-words">{text}</p>}
               {m.payload?.options && (
