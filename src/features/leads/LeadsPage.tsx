@@ -73,7 +73,7 @@ export default function LeadsPage() {
       <PageHeader title="Leads" description="Contatos do site e cadastrados à mão. Distribua entre os representantes e acompanhe o atendimento."
         actions={<><LeadsViewToggle value={view} onChange={setView} /><Button onClick={() => setCreating(true)}><Plus className="h-4 w-4" />Novo lead</Button><Button variant="secondary" disabled={!rows.length} onClick={() => downloadCSV('leads', rows, [
           { header: 'Recebido em', value: (r: B2BLead) => formatDateTime(r.created_at) }, { header: 'Situação', value: (r) => LEAD_STATUS_LABEL[r.status] },
-          { header: 'Responsável', value: (r) => r.contact_name }, { header: 'WhatsApp', value: (r) => fmtPhone(r.whatsapp) }, { header: 'E-mail', value: (r) => r.email },
+          { header: 'Contato', value: (r) => r.contact_name }, { header: 'WhatsApp', value: (r) => fmtPhone(r.whatsapp) }, { header: 'E-mail', value: (r) => r.email },
           { header: 'Estabelecimento', value: (r) => r.business_name }, { header: 'CNPJ', value: (r) => formatDocument(r.cnpj) }, { header: 'Segmento', value: (r) => (r.segment ? LEAD_SEGMENT_LABEL[r.segment] : '') },
           { header: 'Cidade', value: (r) => r.city }, { header: 'UF', value: (r) => r.state }, { header: 'Negócio', value: (r) => (r.has_business ? LEAD_HAS_BUSINESS_LABEL[r.has_business] : '') },
           { header: 'Demanda', value: (r) => (r.monthly_volume ? LEAD_VOLUME_LABEL[r.monthly_volume] : '') }, { header: 'Mensagem', value: (r) => r.message }, { header: 'Origem', value: (r) => LEAD_ORIGIN_LABEL[r.origin] }, { header: 'Fonte', value: (r) => r.source }, { header: 'Representante', value: (r) => repName(r.representative_id) ?? '' },
@@ -118,7 +118,7 @@ export default function LeadsPage() {
         ) : (
           <>
             <Table>
-              <THead><tr><TH>Recebido</TH><TH>Estabelecimento</TH><TH className="hidden md:table-cell">Responsável</TH><TH className="hidden lg:table-cell">Local</TH><TH className="hidden lg:table-cell">Demanda</TH><TH>Situação</TH></tr></THead>
+              <THead><tr><TH>Recebido</TH><TH>Estabelecimento</TH><TH className="hidden md:table-cell">Contato</TH><TH className="hidden lg:table-cell">Local</TH><TH className="hidden lg:table-cell">Demanda</TH><TH>Situação</TH></tr></THead>
               <TBody>
                 {slice.map((l) => (
                   <TR key={l.id} className="cursor-pointer" onClick={() => setOpen(l)}>
@@ -212,8 +212,9 @@ function LeadDialog({ lead, onClose, onConvert }: { lead: B2BLead; onClose: () =
             </div>
           </div>
         ) : <dl className="grid gap-4 sm:grid-cols-2">
-          <Info label="Responsável">{lead.contact_name}</Info>
+          <Info label="Contato">{lead.contact_name}</Info>
           <Info label="WhatsApp">{fmtPhone(lead.whatsapp)}</Info>
+          <Info label="Representante">{reps.find((r) => r.id === lead.representative_id)?.name ?? 'Sem representante'}</Info>
           <Info label="E-mail">{lead.email}</Info>
           <Info label="CNPJ">{formatDocument(lead.cnpj)}</Info>
           <Info label="Segmento">{lead.segment && LEAD_SEGMENT_LABEL[lead.segment]}</Info>
