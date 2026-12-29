@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Download, Inbox, Mail, MessageCircle, Plus, UserCheck, UserPlus } from 'lucide-react';
+import { Download, Inbox, Mail, MessageCircle, Plus, Pencil, UserCheck, UserPlus } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -21,6 +21,7 @@ import { EmptyState, ErrorState, PageHeader, SearchInput, Segmented, Spinner } f
 import { Pagination, Table, TBody, TD, TH, THead, TR, usePagination } from '@/components/ui/table';
 import { ConvertLeadDialog } from './ConvertLeadDialog';
 import { LeadBoard, LeadsViewToggle, QualificationBadges } from './LeadBoard';
+import { LeadForm, leadIncomplete, leadValues, type LeadValues } from './LeadForm';
 import { LeadHistory } from './LeadHistory';
 import { NewLeadDialog } from './NewLeadDialog';
 import { fmtPhone, LEAD_TONE, leadPlace, useLeadsView } from './shared';
@@ -169,6 +170,11 @@ function LeadDialog({ lead, onClose, onConvert }: { lead: B2BLead; onClose: () =
   const [status, setStatus] = useState<LeadStatus>(lead.status);
   const [note, setNote] = useState(lead.internal_note ?? '');
   const save = useRpc<{ p_id: string; p_status: string; p_note: string }>('update_b2b_lead');
+  const [editing, setEditing] = useState<LeadValues | null>(null);
+  const update = useRpc<{ p_store: string; p_lead: string; p_data: LeadValues }>('admin_update_lead');
+  const saveData = () => update.mutateAsync({ p_store: lead.store_id!, p_lead: lead.id, p_data: editing! })
+    .then(() => { toast.success('Dados do lead atualizados.'); setEditing(null); })
+    .catch((e) => toast.error(errorMessage(e)));
   const { data: reps = [] } = useRepresentatives(lead.store_id ?? '', !!lead.store_id);
   const assign = useRpc<Record<string, unknown>, number>('admin_assign_leads');
   const onAssign = (rep: string) => assign.mutateAsync({ p_store: lead.store_id, p_leads: [lead.id], p_representative: rep || null })
@@ -192,11 +198,20 @@ function LeadDialog({ lead, onClose, onConvert }: { lead: B2BLead; onClose: () =
       <div className="space-y-5">
         <div className="flex flex-wrap gap-2">
           {lead.store_id && !lead.is_test && <StartConversationButton storeId={lead.store_id} initial={{ phone: lead.whatsapp, name: lead.contact_name, company: lead.business_name, leadId: lead.id }} />}
+          {lead.store_id && !editing && <Button variant="secondary" size="sm" onClick={() => setEditing(leadValues(lead))}><Pencil className="h-4 w-4" />Editar dados</Button>}
           {lead.email && <a href={`mailto:${lead.email}`}><Button variant="secondary" size="sm"><Mail className="h-4 w-4" />Enviar e-mail</Button></a>}
           {lead.customer_id ? <CustomerLink id={lead.customer_id} />
             : lead.status === 'won' && <Button variant="secondary" size="sm" onClick={() => onConvert({ lead })}><UserPlus className="h-4 w-4" />Cadastrar como cliente</Button>}
         </div>
-        <dl className="grid gap-4 sm:grid-cols-2">
+        {editing ? (
+          <div className="space-y-3 rounded-xl border border-line p-3">
+            <LeadForm value={editing} onChange={setEditing} />
+            <div className="flex justify-end gap-2">
+              <Button variant="secondary" size="sm" onClick={() => setEditing(null)} disabled={update.isPending}>Cancelar</Button>
+              <Button size="sm" onClick={saveData} loading={update.isPending} disabled={leadIncomplete(editing)}>Salvar dados</Button>
+            </div>
+          </div>
+        ) : <dl className="grid gap-4 sm:grid-cols-2">
           <Info label="Responsável">{lead.contact_name}</Info>
           <Info label="WhatsApp">{fmtPhone(lead.whatsapp)}</Info>
           <Info label="E-mail">{lead.email}</Info>
@@ -206,8 +221,8 @@ function LeadDialog({ lead, onClose, onConvert }: { lead: B2BLead; onClose: () =
           <Info label="Situação do negócio">{lead.has_business && LEAD_HAS_BUSINESS_LABEL[lead.has_business]}</Info>
           <Info label="Demanda estimada">{lead.monthly_volume && LEAD_VOLUME_LABEL[lead.monthly_volume]}</Info>
           <Info label="Origem">{[LEAD_ORIGIN_LABEL[lead.origin], lead.origin === 'whatsapp' ? WA_SOURCE_LABEL[lead.source as WaSource] : lead.source, lead.campaign].filter(Boolean).join(' · ')}</Info>
-        </dl>
-        {lead.message && <div className="rounded-xl bg-surface p-3 text-sm"><p className="mb-1 text-[12px] font-medium text-ink-muted">Mensagem / informações do contato</p><p className="whitespace-pre-wrap break-words">{lead.message}</p></div>}
+        </dl>}
+        {!editing && lead.message && <div className="rounded-xl bg-surface p-3 text-sm"><p className="mb-1 text-[12px] font-medium text-ink-muted">Mensagem / informações do contato</p><p className="whitespace-pre-wrap break-words">{lead.message}</p></div>}
         {(lead.origin === 'whatsapp' || lead.qualification_status) && <LeadQualification lead={lead} />}
         {lead.store_id && !lead.is_test && <ContactFollowUp storeId={lead.store_id} leadId={lead.id} />}
         <div className="grid gap-4 border-t border-line pt-4">
