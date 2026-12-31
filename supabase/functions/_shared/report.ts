@@ -83,6 +83,14 @@ async function createTemplate(env: Env) {
   return json({ ok: res.ok, status: data?.status ?? null, category: data?.category ?? null, error: res.ok ? null : `HTTP ${res.status} · ${data?.error?.code ?? '?'} · ${data?.error?.error_user_msg ?? data?.error?.message ?? ''}` });
 }
 
+/** Situação do modelo na Meta (APPROVED, PENDING, REJECTED…). Só lê. */
+async function templateStatus(env: Env) {
+  if (!env.wabaId) return json({ message: 'A integração com a Meta não está configurada.' }, 409);
+  const res = await graph(env, `${env.wabaId}/message_templates?name=${TEMPLATE.name}&fields=name,language,status,category,rejected_reason`);
+  const data = await res.json().catch(() => null);
+  return json({ ok: res.ok, templates: data?.data ?? [] });
+}
+
 const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, x-client-info, apikey, content-type', 'access-control-allow-methods': 'POST, OPTIONS' };
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...CORS, 'content-type': 'application/json' } });
 
@@ -97,6 +105,7 @@ export async function handleReport(req: Request, env: Env): Promise<Response> {
   try {
     // só o dono do segredo do agendador cria o modelo (uma vez, na publicação)
     if (secret !== null && new URL(req.url).searchParams.get('action') === 'create_template') return await createTemplate(env);
+    if (secret !== null && new URL(req.url).searchParams.get('action') === 'template_status') return await templateStatus(env);
     let stores: string[];
     if (secret !== null) {
       stores = (await rpc<{ store_id: string }[]>(env, 'report_pending', {})).map((s) => s.store_id);
@@ -109,8 +118,6 @@ export async function handleReport(req: Request, env: Env): Promise<Response> {
     }
     let sent = 0, failed = 0, error: string | null = null;
     for (const store of stores) {
-      // o número da empresa é de uma loja só
-      if (await rpc<string>(env, 'wa_store', { p_store: env.storeId }) !== store) continue;
       const data = await rpc<ReportData>(env, 'report_data', { p_store: store });
       const variables = reportVariables(data);
       for (const { phone } of data.recipients) {
