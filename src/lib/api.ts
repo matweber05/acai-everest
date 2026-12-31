@@ -2,6 +2,9 @@
 // toda operação de estoque passa por funções RPC transacionais no banco.
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from './supabase';
+import { MAX_PAYOUT_DAYS, type ReceivableSale } from './channelReceivables';
+import { addDaysISO } from './format';
+import { APP_CHANNELS } from './labels';
 import type {
   AdminCommercialMetrics, AppNotification, AuditLog, B2BLead, CommercialMetrics, Category, CustomerSummary, Receivable, Dashboard, Direction, InventoryCount, ProductSale, InventoryCountItem, Lot, MemberRole, Movement, MovementReason, Order, OrderCheck, OrderDetail, OrderProduct, CommercialActivity, RepCustomer, RepOrder, Representative,
   WaConversationDetail, WaLookup, WaOverview, WaTemplate, Expense, Financials, Purchase, PurchaseItem, PurchaseStatus, Recipe, RecipeItem, Sale, SaleReceipt, SaleReturn, SaleItem, SaleStatus, StockPosition, Supplier, Unit,
@@ -249,6 +252,31 @@ export const useFinancials = (storeId: string, from: string, to: string, enabled
     enabled,
     placeholderData: keepPreviousData,
     queryFn: () => unwrap<Financials>(supabase.rpc('get_financials', { p_store: storeId, p_from: from, p_to: to })),
+  });
+
+/** Vendas que podem ter dinheiro a entrar no período: a prazo vencendo nele e de apps com repasse possível nele. */
+export const useChannelReceivableSales = (storeId: string, from: string, to: string) =>
+  useQuery({
+    queryKey: ['financials', storeId, 'channel-receivables', from, to],
+    queryFn: async () => {
+      const base = () => supabase.from('sales').select('channel, sold_at, due_date, paid_at, total, returned_amount, received_amount')
+        .eq('store_id', storeId).eq('status', 'confirmed').order('id');
+      const since = `${addDaysISO(from, -MAX_PAYOUT_DAYS)}T00:00:00-03:00`;
+      const until = `${addDaysISO(to, 1)}T00:00:00-03:00`;
+      const queries = [
+        () => base().is('due_date', null).in('channel', [...APP_CHANNELS]).gte('sold_at', since).lt('sold_at', until),
+        () => base().is('paid_at', null).gte('due_date', from).lte('due_date', to),
+      ];
+      const rows: ReceivableSale[] = [];
+      for (const query of queries) {
+        for (let start = 0; ; start += 1000) {
+          const page = await unwrap<ReceivableSale[]>(query().range(start, start + 999));
+          rows.push(...page);
+          if (page.length < 1000) break;
+        }
+      }
+      return rows;
+    },
   });
 
 // ---------- usuários ----------
