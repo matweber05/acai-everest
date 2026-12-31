@@ -16,6 +16,7 @@ import { grossMargin } from '@/lib/money';
 import { REASON_LABEL } from '@/lib/labels';
 import { cn } from '@/lib/utils';
 import type { ProductSale } from '@/types/db';
+import { SalesCompare } from './SalesCompare';
 import { ReceivablesAlert } from '@/components/ReceivablesAlert';
 import { Card, CardBody, CardHeader } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -168,11 +169,12 @@ function Totals({ items }: { items: { label: string; value: number; color: strin
 
 const chartDesc = (base: string, c: ChartSeries) => `${base} · ${c.periodText}`;
 
-// ---------- produtos mais vendidos ----------
+// ---------- vendas registradas ----------
 const TOP_LIMIT = 8;
 
 function TopProducts({ storeId, from, to, salesCount }: { storeId: string; from: string; to: string; salesCount: number }) {
   const [metric, setMetric] = useState<'quantity' | 'revenue'>('quantity');
+  const [mode, setMode] = useState<'period' | 'compare'>('period');
   const { data, error, isLoading, refetch } = useProductSales(storeId, from, to);
   const byQty = metric === 'quantity';
   const rows = [...(data ?? [])].sort((a, b) => Number(b[metric]) - Number(a[metric])).slice(0, TOP_LIMIT);
@@ -183,17 +185,20 @@ function TopProducts({ storeId, from, to, salesCount }: { storeId: string; from:
 
   return (
     <Card>
-      <CardHeader title="Produtos mais vendidos" description={byQty ? 'Por quantidade no período' : 'Por receita no período'}
+      <CardHeader title="Vendas registradas" description={`Produtos por ${byQty ? 'quantidade' : 'receita'} ${mode === 'compare' ? 'em cada dia' : 'no período'}`}
         action={<Segmented ariaLabel="Ordenar produtos por" value={metric} onChange={setMetric}
           options={[{ value: 'quantity', label: 'Quantidade' }, { value: 'revenue', label: 'Receita' }]} />} />
       <CardBody>
-        {error ? <ErrorState error={error} onRetry={() => refetch()} /> : isLoading ? <Skeleton className="h-64 rounded-xl" /> : rows.length ? (<>
+        <Segmented ariaLabel="Modo de visualização" value={mode} onChange={setMode} className="mb-3"
+          options={[{ value: 'period', label: 'No período' }, { value: 'compare', label: 'Comparar dias' }]} />
+        {mode === 'compare' ? <SalesCompare storeId={storeId} metric={metric} />
+          : error ? <ErrorState error={error} onRetry={() => refetch()} /> : isLoading ? <Skeleton className="h-64 rounded-xl" /> : rows.length ? (<>
           <div className="mb-2 flex flex-wrap gap-x-6 gap-y-1 text-[12.5px] text-ink-muted">
             <div>Quantidade vendida: <b className="text-[15px] text-ink tabular">{[...units].map(([u, q]) => formatQty(q, u)).join(' · ')}</b></div>
-            <div>Vendas registradas: <b className="text-[15px] text-ink tabular">{formatInt(salesCount)}</b></div>
+            <div>Nº de vendas: <b className="text-[15px] text-ink tabular">{formatInt(salesCount)}</b></div>
           </div>
           <div style={{ height: Math.max(160, rows.length * 40) }} role="img"
-            aria-label={`Produtos mais vendidos: ${rows.map((p) => `${p.name}, ${valueText(p)}`).join('; ')}`}>
+            aria-label={`Vendas por produto: ${rows.map((p) => `${p.name}, ${valueText(p)}`).join('; ')}`}>
             <ResponsiveContainer>
               <BarChart data={rows} layout="vertical" margin={{ left: 0, right: 84 }}>
                 <CartesianGrid horizontal={false} stroke={GRID} />
