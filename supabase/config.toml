@@ -11,3 +11,7 @@ verify_jwt = true
 # chamada pelo agendador do banco, autenticada por segredo próprio
 [functions.followup-worker]
 verify_jwt = false
+
+# agendador (segredo próprio) ou teste de um admin (o banco confere o token)
+[functions.daily-report]
+verify_jwt = false

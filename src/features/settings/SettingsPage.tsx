@@ -18,8 +18,9 @@ import { PageHeader, Spinner } from '@/components/ui/misc';
 import { Table, TBody, TD, TH, THead, TR } from '@/components/ui/table';
 import type { MemberRole } from '@/types/db';
 import { ProfileTab } from './ProfileTab';
+import { DailyReportTab } from './DailyReportTab';
 
-type Tab = 'loja' | 'repasses' | 'alertas' | 'cadastros' | 'usuarios' | 'perfil' | 'dados';
+type Tab = 'loja' | 'repasses' | 'resumo' | 'alertas' | 'cadastros' | 'usuarios' | 'perfil' | 'dados';
 
 function StoreTab() {
   const { store, storeId, isAdmin } = useStore();
@@ -449,7 +450,7 @@ function DataTab() {
 export default function SettingsPage() {
   const { isAdmin } = useStore();
   const tabs: { id: Tab; label: string; admin?: boolean }[] = [
-    { id: 'loja', label: 'Loja' }, { id: 'repasses', label: 'Repasses dos apps' }, { id: 'alertas', label: 'Alertas e regras' }, { id: 'cadastros', label: 'Categorias e unidades' },
+    { id: 'loja', label: 'Loja' }, { id: 'repasses', label: 'Repasses dos apps' }, { id: 'resumo', label: 'Resumo diário', admin: true }, { id: 'alertas', label: 'Alertas e regras' }, { id: 'cadastros', label: 'Categorias e unidades' },
     { id: 'usuarios', label: 'Usuários' }, { id: 'perfil', label: 'Meu perfil' }, { id: 'dados', label: 'Dados e auditoria', admin: true },
   ];
   const [tab, setTab] = useState<Tab>(isAdmin ? 'loja' : 'perfil');
@@ -467,6 +468,7 @@ export default function SettingsPage() {
       </div>
       {tab === 'loja' && <StoreTab />}
       {tab === 'repasses' && <PayoutTab />}
+      {tab === 'resumo' && isAdmin && <DailyReportTab />}
       {tab === 'alertas' && <AlertsTab />}
       {tab === 'cadastros' && <CatalogTab />}
       {tab === 'usuarios' && <UsersTab />}
