@@ -7,9 +7,10 @@ import {
 } from 'lucide-react';
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { useStore } from '@/contexts/AuthContext';
-import { useChannelReceivableSales, useFinancials } from '@/lib/api';
-import { receivableByChannel, type ChannelReceivable } from '@/lib/channelReceivables';
-import { formatBRL, formatCost, formatDate, formatInt, formatPct, formatQty, shortDayLabel } from '@/lib/format';
+import { useFinancials, usePayoutSales } from '@/lib/api';
+import { upcomingPayouts } from '@/lib/payouts';
+import { formatBRL, formatCost, formatDate, formatInt, formatPct, formatQty, shortDayLabel, todayISO } from '@/lib/format';
+import { formatPayout } from '@/lib/payout';
 import { periodFromPreset, PERIOD_LABEL, type PeriodPreset } from '@/lib/period';
 import { downloadCSV, type CsvColumn } from '@/lib/csv';
 import { channelLabel, EXPENSE_CATEGORY_LABEL, PAYMENT_LABEL, REASON_LABEL } from '@/lib/labels';
@@ -97,6 +98,7 @@ function Summary() {
         }
       />
       <FinanceTabs />
+      <NextPayouts />
       {error ? <Card><ErrorState error={error} onRetry={() => refetch()} /></Card> : isLoading || !data ? (
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{Array.from({ length: 12 }).map((_, i) => <Skeleton key={i} className="h-[104px] rounded-2xl" />)}</div>
       ) : <Content d={data} period={period} tab={tab} setTab={setTab} sort={sort} setSort={setSort} />}
@@ -116,13 +118,7 @@ function Content({ d, period, tab, setTab, sort, setSort }: { d: Financials; per
   const partialHint = partial ? `parcial · ${formatInt(k.sales_missing_cost)} venda(s) sem custo` : undefined;
 
   if (k.sales_count === 0 && k.purchases_count === 0 && d.losses.length === 0 && k.receivable_count === 0 && k.expenses_total === 0) {
-    // um período sem lançamentos (ex.: datas futuras) ainda pode ter repasses e vencimentos a receber
-    return (
-      <div className="space-y-5">
-        <Card><EmptyState icon={<Wallet className="h-7 w-7" />} title="Sem movimentação financeira no período" description="Lance vendas e compras (ou escolha outro período) para ver receita, custos e lucro." /></Card>
-        <Card><ReceivableByChannel period={period} /></Card>
-      </div>
-    );
+    return <Card><EmptyState icon={<Wallet className="h-7 w-7" />} title="Sem movimentação financeira no período" description="Lance vendas e compras (ou escolha outro período) para ver receita, custos e lucro." /></Card>;
   }
 
   return (
@@ -204,7 +200,6 @@ function Content({ d, period, tab, setTab, sort, setSort }: { d: Financials; per
         </div>
         {tab === 'product' && <ByProduct d={d} sort={sort} totalProfit={grossValue} />}
         {tab === 'category' && <Grouped rows={d.by_category.map((r) => ({ ...r, label: r.name, sales: null }))} first="Categoria" file="categoria" total={d.kpis} />}
-        {tab === 'channel' && <ReceivableByChannel period={period} />}
         {tab === 'channel' && <Grouped rows={d.by_channel.map((r) => ({ ...r, key: r.key, label: channelLabel(r.key), quantity: null }))} first="Canal" file="canal" total={d.kpis} period={period} salesHref={(r) => `/vendas?canal=${encodeURIComponent(r.key as string)}&de=${period.from}&ate=${period.to}&situacao=confirmed`} />}
         {tab === 'payment' && <Grouped rows={d.by_payment.map((r) => ({ ...r, label: PAYMENT_LABEL[r.key as PaymentMethod] ?? r.key, quantity: null }))} first="Forma de pagamento" file="pagamento" total={d.kpis} />}
         {tab === 'expenses' && <Expenses d={d} />}
@@ -249,61 +244,60 @@ function Grouped({ rows, first, file, total, period, salesHref }: { rows: GroupR
               </TR>
             );
           })}
+          <TotalRow rows={rows} revenue={total.revenue} />
         </TBody>
       </Table>
     </>
   );
 }
 
-function ReceivableByChannel({ period }: { period: { from: string; to: string } }) {
+function TotalRow({ rows, revenue }: { rows: GroupRow[]; revenue: number }) {
+  const sum = (pick: (r: GroupRow) => number) => rows.reduce((a, r) => a + toCents(pick(r)), 0) / 100;
+  const t: FinRow = { revenue: sum((r) => r.revenue), cogs: sum((r) => r.cogs), cost_complete: rows.every((r) => r.cost_complete) };
+  const p = profitOf(t);
+  const count = rows.reduce((a, r) => a + (r.sales ?? r.quantity ?? 0), 0);
+  return (
+    <TR className="bg-acai-50 font-bold">
+      <TD>Total</TD>
+      <TD className="text-right tabular">{formatInt(count)}</TD>
+      <TD className="text-right tabular">{formatBRL(t.revenue)}</TD>
+      <TD className="text-right tabular">{revenue > 0 ? formatPct(Math.round((t.revenue / revenue) * 1000) / 10) : '—'}</TD>
+      <TD className="text-right tabular">{t.cost_complete ? formatBRL(t.cogs) : '—'}</TD>
+      <TD className="text-right tabular">{p ? formatBRL(p.profit) : '—'}</TD>
+      <TD className="text-right"><MarginBadge pct={p?.pct} /></TD>
+    </TR>
+  );
+}
+
+/** Quanto os apps vão repassar, por data. Não depende do período escolhido na tela. */
+function NextPayouts() {
   const { storeId, store } = useStore();
-  const { data, isLoading, error, refetch } = useChannelReceivableSales(storeId, period.from, period.to);
-  const rows = useMemo(() => receivableByChannel(data ?? [], period.from, period.to, store.payout_rules), [data, period.from, period.to, store.payout_rules]);
-  const sum = (k: 'payout' | 'credit' | 'total') => rows.reduce((a, r) => a + toCents(r[k]), 0) / 100;
-  const cols: CsvColumn<ChannelReceivable>[] = [
-    { header: 'Canal', value: (r) => channelLabel(r.channel) }, { header: 'Vendas', value: (r) => r.sales },
-    { header: 'Repasse dos apps', value: (r) => r.payout }, { header: 'A prazo em aberto', value: (r) => r.credit }, { header: 'Total a receber', value: (r) => r.total },
-  ];
-  const sales = rows.reduce((a, r) => a + r.sales, 0);
+  const { data, error, refetch } = usePayoutSales(storeId);
+  const payouts = useMemo(() => upcomingPayouts(data ?? [], todayISO(), store.payout_rules), [data, store.payout_rules]);
+  if (error) return <Card className="mb-5"><ErrorState error={error} onRetry={() => refetch()} /></Card>;
+  if (!payouts.length) return null;
 
   return (
-    <section aria-label="A receber por canal" className="border-b border-line pb-2">
-      <div className="px-4 pt-4">
-        <h3 className="text-[15px] font-semibold text-ink">A receber por canal</h3>
-        <p className="mt-0.5 text-[13px] text-ink-muted">
-          Previsto para entrar de <strong>{formatDate(period.from)}</strong> a <strong>{formatDate(period.to)}</strong>, mesmo de vendas anteriores:
-          repasses dos apps pela regra de cada um (<Link to="/configuracoes" className="underline">Configurações</Link> → Repasses dos apps) e saldo das vendas a prazo pelo vencimento.
-          O repasse é uma previsão: o sistema não registra se o app já pagou.
-        </p>
-      </div>
-      {error ? <ErrorState error={error} onRetry={() => refetch()} /> : isLoading ? <Skeleton className="m-4 h-24 rounded-xl" />
-        : !rows.length ? <EmptyState title="Nada a receber neste período" /> : (
-          <>
-            <ExportBar onExport={() => downloadCSV('financeiro-a-receber-por-canal.csv', rows, cols)} />
-            <Table>
-              <THead><tr><TH>Canal</TH><TH className="text-right">Vendas</TH><TH className="text-right">Repasse dos apps</TH><TH className="text-right">A prazo em aberto</TH><TH className="text-right">Total a receber</TH></tr></THead>
-              <TBody>
-                {rows.map((r) => (
-                  <TR key={r.channel}>
-                    <TD className="font-medium">{channelLabel(r.channel)}</TD>
-                    <TD className="text-right tabular">{formatInt(r.sales)}</TD>
-                    <TD className="text-right tabular">{r.payout ? formatBRL(r.payout) : '—'}</TD>
-                    <TD className="text-right tabular">{r.credit ? formatBRL(r.credit) : '—'}</TD>
-                    <TD className="text-right tabular font-semibold">{formatBRL(r.total)}</TD>
-                  </TR>
+    <Card className="mb-5">
+      <CardHeader title="Próximos repasses dos apps"
+        description={<>Valor das vendas, sem descontar as taxas dos apps. Datas pela regra de cada um (<Link to="/configuracoes" className="underline">Configurações</Link> → Repasses dos apps).</>} />
+      <CardBody>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {payouts.map((p) => (
+            <div key={p.date} className="rounded-xl border border-line p-4">
+              <p className="text-[13px] font-semibold text-ink-muted first-letter:uppercase">{formatPayout(new Date(`${p.date}T12:00:00Z`))}</p>
+              <p className="mt-1 text-[24px] font-bold tracking-tight text-acai-800 tabular">{formatBRL(p.total)}</p>
+              <p className="text-[12px] text-ink-muted">{formatInt(p.sales)} venda(s) de {formatDate(p.soldFrom)} a {formatDate(p.soldTo)}</p>
+              <ul className="mt-3 space-y-1 border-t border-line pt-3 text-[13.5px]">
+                {p.channels.map((c) => (
+                  <li key={c.channel} className="flex justify-between gap-3"><span>{channelLabel(c.channel)} <span className="text-ink-muted">· {formatInt(c.sales)}</span></span><span className="font-semibold tabular">{formatBRL(c.total)}</span></li>
                 ))}
-                <TR>
-                  <TD className="font-bold">Total</TD>
-                  <TD className="text-right tabular font-bold">{formatInt(sales)}</TD>
-                  <TD className="text-right tabular font-bold">{formatBRL(sum('payout'))}</TD>
-                  <TD className="text-right tabular font-bold">{formatBRL(sum('credit'))}</TD>
-                  <TD className="text-right tabular font-bold text-acai-700">{formatBRL(sum('total'))}</TD>
-                </TR>
-              </TBody>
-            </Table>
-          </>
-        )}
-    </section>
+              </ul>
+            </div>
+          ))}
+        </div>
+      </CardBody>
+    </Card>
   );
 }
 

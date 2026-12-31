@@ -3,11 +3,12 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { Download, Plus, ReceiptText } from 'lucide-react';
 import { useStore } from '@/contexts/AuthContext';
-import { useCustomers, useSales } from '@/lib/api';
+import { useCustomers, useSales, useSalesForTotals, type SaleFilters } from '@/lib/api';
+import { salesTotals } from '@/lib/salesTotals';
 import { supabase } from '@/lib/supabase';
 import { errorMessage } from '@/lib/errors';
 import { CHANNEL_LABEL, PAYMENT_LABEL, SALE_STATUS_LABEL, channelLabel, isAppChannel } from '@/lib/labels';
-import { formatBRL, formatDateTime } from '@/lib/format';
+import { formatBRL, formatDateTime, formatInt } from '@/lib/format';
 import { formatPayoutShort, payoutDate } from '@/lib/payout';
 import { downloadCSV } from '@/lib/csv';
 import { Card } from '@/components/ui/card';
@@ -23,7 +24,7 @@ export default function SalesPage() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const { data: customers = [] } = useCustomers(storeId);
-  const [f, setF] = useState<{ from?: string; to?: string; status?: SaleStatus | ''; channel?: string; customerId?: string }>({ customerId: params.get('cliente') || undefined, channel: params.get('canal') || undefined, from: params.get('de') || undefined, to: params.get('ate') || undefined, status: (params.get('situacao') as SaleStatus) || undefined });
+  const [f, setF] = useState<SaleFilters>({ customerId: params.get('cliente') || undefined, channel: params.get('canal') || undefined, from: params.get('de') || undefined, to: params.get('ate') || undefined, status: (params.get('situacao') as SaleStatus) || undefined });
   const [page, setPage] = useState(1);
   const { data, isLoading, error, refetch } = useSales(storeId, f, page);
   const [exporting, setExporting] = useState(false);
@@ -76,6 +77,7 @@ export default function SalesPage() {
           <EmptyState icon={<ReceiptText className="h-7 w-7" />} title="Nenhuma venda encontrada" description="Use “Lançar venda” para registrar." />
         ) : (
           <>
+            <Totals storeId={storeId} f={f} rules={store.payout_rules} />
             <Table>
               <THead><tr><TH>Nº</TH><TH>Data/hora</TH><TH className="hidden sm:table-cell">Canal</TH><TH className="hidden md:table-cell">Cliente</TH><TH className="hidden sm:table-cell">Pagamento</TH><TH className="hidden lg:table-cell">Repasse</TH><TH className="hidden md:table-cell">Responsável</TH><TH>Situação</TH><TH className="text-right">Total</TH></tr></THead>
               <TBody>
@@ -99,5 +101,26 @@ export default function SalesPage() {
         )}
       </Card>
     </>
+  );
+}
+
+function Totals({ storeId, f, rules }: { storeId: string; f: SaleFilters; rules: Record<string, unknown> }) {
+  const { data, error } = useSalesForTotals(storeId, f);
+  if (error) return <p role="alert" className="border-b border-line px-4 py-3 text-[13px] text-red-600">Não foi possível calcular o total: {errorMessage(error)}</p>;
+  const t = data ? salesTotals(data, f.status ?? '', rules) : null;
+  return (
+    <div aria-label="Total das vendas filtradas" className="flex flex-wrap items-end gap-x-8 gap-y-2 border-b border-line bg-acai-50 px-4 py-3">
+      <div>
+        <p className="text-[12.5px] font-medium text-ink-muted">{f.status === 'cancelled' ? 'Total cancelado' : 'Total das vendas'}</p>
+        <p className="text-[22px] font-bold tracking-tight text-ink tabular">{t ? formatBRL(t.total) : '…'}</p>
+        {t && <p className="text-[12px] text-ink-muted">{formatInt(t.count)} venda(s){t.returned > 0 ? ` · já sem ${formatBRL(t.returned)} devolvidos` : ''}</p>}
+      </div>
+      {t?.payouts.map((p) => (
+        <div key={p.date}>
+          <p className="text-[12.5px] font-medium text-ink-muted">Repasse {formatPayoutShort(new Date(`${p.date}T12:00:00Z`))}</p>
+          <p className="text-[17px] font-bold text-ink tabular">{formatBRL(p.total)}</p>
+        </div>
+      ))}
+    </div>
   );
 }

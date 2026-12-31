@@ -2,9 +2,10 @@
 // toda operação de estoque passa por funções RPC transacionais no banco.
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from './supabase';
-import { MAX_PAYOUT_DAYS, type ReceivableSale } from './channelReceivables';
-import { addDaysISO } from './format';
+import type { PayoutSale } from './payouts';
+import { addDaysISO, todayISO } from './format';
 import { APP_CHANNELS } from './labels';
+import type { TotalsSale } from './salesTotals';
 import type {
   AdminCommercialMetrics, AppNotification, AuditLog, B2BLead, CommercialMetrics, Category, CustomerSummary, Receivable, Dashboard, Direction, InventoryCount, ProductSale, InventoryCountItem, Lot, MemberRole, Movement, MovementReason, Order, OrderCheck, OrderDetail, OrderProduct, CommercialActivity, RepCustomer, RepOrder, Representative,
   WaConversationDetail, WaLookup, WaOverview, WaTemplate, Expense, Financials, Purchase, PurchaseItem, PurchaseStatus, Recipe, RecipeItem, Sale, SaleReceipt, SaleReturn, SaleItem, SaleStatus, StockPosition, Supplier, Unit,
@@ -144,20 +145,43 @@ export async function fetchAllMovements(storeId: string, f: MovementFilters) {
 }
 
 // ---------- vendas ----------
-export const useSales = (storeId: string, f: { from?: string; to?: string; status?: SaleStatus | ''; channel?: string; customerId?: string }, page: number) =>
+export interface SaleFilters { from?: string; to?: string; status?: SaleStatus | ''; channel?: string; customerId?: string }
+
+function applySaleFilters<Q>(query: Q, f: SaleFilters): Q {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  let q = query as any;
+  if (f.status) q = q.eq('status', f.status);
+  if (f.customerId) q = q.eq('customer_id', f.customerId);
+  if (f.channel) q = q.eq('channel', f.channel);
+  if (f.from) q = q.gte('sold_at', `${f.from}T00:00:00-03:00`);
+  if (f.to) q = q.lt('sold_at', new Date(new Date(`${f.to}T00:00:00-03:00`).getTime() + 86_400_000).toISOString());
+  return q as Q;
+}
+
+export const useSales = (storeId: string, f: SaleFilters, page: number) =>
   useQuery({
     queryKey: ['sales', storeId, f, page],
     placeholderData: keepPreviousData,
     queryFn: async () => {
-      let q = supabase.from('sales').select('*, profiles:created_by(full_name), customers(code, name)', { count: 'exact' }).eq('store_id', storeId);
-      if (f.status) q = q.eq('status', f.status);
-      if (f.customerId) q = q.eq('customer_id', f.customerId);
-      if (f.channel) q = q.eq('channel', f.channel);
-      if (f.from) q = q.gte('sold_at', `${f.from}T00:00:00-03:00`);
-      if (f.to) q = q.lt('sold_at', new Date(new Date(`${f.to}T00:00:00-03:00`).getTime() + 86_400_000).toISOString());
+      const q = applySaleFilters(supabase.from('sales').select('*, profiles:created_by(full_name), customers(code, name)', { count: 'exact' }).eq('store_id', storeId), f);
       const { data, error, count } = await q.order('sold_at', { ascending: false }).range((page - 1) * PAGE, page * PAGE - 1);
       if (error) throw error;
       return { rows: (data ?? []) as Sale[], total: count ?? 0, pages: Math.max(1, Math.ceil((count ?? 0) / PAGE)) };
+    },
+  });
+
+/** Todas as vendas filtradas (não só a página), com o necessário para somar. */
+export const useSalesForTotals = (storeId: string, f: SaleFilters) =>
+  useQuery({
+    queryKey: ['sales', storeId, 'totals', f],
+    queryFn: async () => {
+      const rows: TotalsSale[] = [];
+      for (let start = 0; ; start += 1000) {
+        const q = applySaleFilters(supabase.from('sales').select('channel, sold_at, status, total, returned_amount').eq('store_id', storeId), f);
+        const page = await unwrap<TotalsSale[]>(q.order('id').range(start, start + 999));
+        rows.push(...page);
+        if (page.length < 1000) return rows;
+      }
     },
   });
 
@@ -254,28 +278,20 @@ export const useFinancials = (storeId: string, from: string, to: string, enabled
     queryFn: () => unwrap<Financials>(supabase.rpc('get_financials', { p_store: storeId, p_from: from, p_to: to })),
   });
 
-/** Vendas que podem ter dinheiro a entrar no período: a prazo vencendo nele e de apps com repasse possível nele. */
-export const useChannelReceivableSales = (storeId: string, from: string, to: string) =>
+/** Vendas de app que ainda podem ter repasse a cair: até 120 dias atrás (limite das regras de repasse). */
+export const usePayoutSales = (storeId: string) =>
   useQuery({
-    queryKey: ['financials', storeId, 'channel-receivables', from, to],
+    queryKey: ['financials', storeId, 'payouts', todayISO()],
     queryFn: async () => {
-      const base = () => supabase.from('sales').select('channel, sold_at, due_date, paid_at, total, returned_amount, received_amount')
-        .eq('store_id', storeId).eq('status', 'confirmed').order('id');
-      const since = `${addDaysISO(from, -MAX_PAYOUT_DAYS)}T00:00:00-03:00`;
-      const until = `${addDaysISO(to, 1)}T00:00:00-03:00`;
-      const queries = [
-        () => base().is('due_date', null).in('channel', [...APP_CHANNELS]).gte('sold_at', since).lt('sold_at', until),
-        () => base().is('paid_at', null).gte('due_date', from).lte('due_date', to),
-      ];
-      const rows: ReceivableSale[] = [];
-      for (const query of queries) {
-        for (let start = 0; ; start += 1000) {
-          const page = await unwrap<ReceivableSale[]>(query().range(start, start + 999));
-          rows.push(...page);
-          if (page.length < 1000) break;
-        }
+      const since = `${addDaysISO(todayISO(), -120)}T00:00:00-03:00`;
+      const rows: PayoutSale[] = [];
+      for (let start = 0; ; start += 1000) {
+        const page = await unwrap<PayoutSale[]>(supabase.from('sales').select('channel, sold_at, total, returned_amount')
+          .eq('store_id', storeId).eq('status', 'confirmed').is('due_date', null).in('channel', [...APP_CHANNELS])
+          .gte('sold_at', since).order('id').range(start, start + 999));
+        rows.push(...page);
+        if (page.length < 1000) return rows;
       }
-      return rows;
     },
   });
 
