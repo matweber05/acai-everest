@@ -22,7 +22,7 @@ const NAV = [
   { to: '/produtos', label: 'Produtos e insumos', icon: Package },
   { to: '/movimentacoes', label: 'Movimentações', icon: History },
   { to: '/vendas', label: 'Vendas', icon: ReceiptText },
-  { to: '/pedidos', label: 'Pedidos', icon: ClipboardList },
+  { to: '/pedidos', label: 'Pedidos / Revenda', icon: ClipboardList },
   { to: '/clientes', label: 'Clientes', icon: Users },
   { to: '/leads', label: 'Leads', icon: Inbox, adminOnly: true },
   { to: '/whatsapp', label: 'WhatsApp', icon: MessageCircle, adminOnly: true },
