@@ -14,6 +14,7 @@ import { numToInput } from '@/lib/validation';
 import { newRequestId, cn } from '@/lib/utils';
 import { Card, CardBody, CardHeader } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { ConfirmDialog } from '@/components/ui/confirm';
 import { Field, Input, Select, Textarea } from '@/components/ui/form';
 import { EmptyState, PageHeader, SearchInput } from '@/components/ui/misc';
 import { matchesProduct } from '@/components/ProductPicker';
@@ -50,6 +51,7 @@ export default function NewSalePage() {
   const [dueTouched, setDueTouched] = useState(false);
   const [externalRef, setExternalRef] = useState('');
   const [notes, setNotes] = useState('');
+  const [confirming, setConfirming] = useState(false);
 
   const sellable = useMemo(() => products.filter((p) => p.active && (p.sale_price != null || p.item_type === 'finished' || p.item_type === 'resale')), [products]);
   const results = useMemo(() => (q ? products.filter((p) => p.active && matchesProduct(p, q)) : sellable).slice(0, 24), [q, products, sellable]);
@@ -92,6 +94,7 @@ export default function NewSalePage() {
       toast.success(`Venda #${r.number} registrada`, { description: `Total ${formatBRL(r.total)}. Estoque atualizado.` });
       navigate(`/vendas/${r.sale_id}`, { replace: true });
     } catch (e) {
+      setConfirming(false);
       toast.error(errorMessage(e));
       setRequestId(newRequestId());
     }
@@ -224,10 +227,30 @@ export default function NewSalePage() {
               {disc > 0 && !discError && <div className="flex justify-between text-ink-muted"><dt>Desconto</dt><dd className="tabular">− {formatBRL(disc)}</dd></div>}
               <div className="flex justify-between text-lg font-bold"><dt>Total</dt><dd className="tabular text-acai-900">{formatBRL(discError ? totals.subtotal : totals.total)}</dd></div>
             </dl>
-            <Button size="lg" variant="success" className="w-full" disabled={!canSubmit} loading={create.isPending} onClick={submit}>Confirmar venda</Button>
+            <Button size="lg" variant="success" className="w-full" disabled={!canSubmit} onClick={() => setConfirming(true)}>Confirmar venda</Button>
           </CardBody>
         </Card>
       </div>
+      <ConfirmDialog
+        open={confirming}
+        onOpenChange={setConfirming}
+        tone="primary"
+        title="Lançar venda?"
+        confirmLabel="Sim, lançar venda"
+        loading={create.isPending}
+        onConfirm={submit}
+        message={
+          <>
+            <p>Você tem certeza que deseja lançar a venda {lines.length === 1 ? 'do produto' : 'dos produtos'} abaixo?</p>
+            <ul className="mt-2 space-y-1 text-ink">
+              {lines.map((l) => (
+                <li key={l.product.id}><b>{formatQty(l.q, l.product.unit_code)}</b> · {l.product.name}</li>
+              ))}
+            </ul>
+            <p className="mt-2">Total: <b className="text-ink">{formatBRL(totals.total)}</b>{customerId && <> · Cliente: <b className="text-ink">{customers.find((c) => c.id === customerId)?.name}</b></>}</p>
+          </>
+        }
+      />
     </>
   );
 }
