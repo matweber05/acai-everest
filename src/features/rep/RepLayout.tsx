@@ -1,6 +1,6 @@
 import { lazy, Suspense } from 'react';
 import { NavLink, Navigate, useLocation } from 'react-router-dom';
-import { ClipboardList, Inbox, LayoutDashboard, TrendingUp, Repeat, MessageCircle, UserRound, Users } from 'lucide-react';
+import { ClipboardList, Inbox, LayoutDashboard, TrendingUp, Lightbulb, Repeat, MessageCircle, UserRound, Users } from 'lucide-react';
 import { Brand, Greeting, UserBox } from '@/components/layout/AppLayout';
 import { NotificationBell } from '@/components/NotificationBell';
 import { PageHeader, Spinner } from '@/components/ui/misc';
@@ -15,15 +15,17 @@ import { RepWalletPage } from './RepWalletPage';
 import { cn } from '@/lib/utils';
 
 const WhatsAppPage = lazy(() => import('@/features/whatsapp/WhatsAppPage'));
+const IntelligencePage = lazy(() => import('@/features/intelligence/IntelligencePage'));
 
 const NAV = [
   { to: '/', label: 'Dashboard', short: 'Início', icon: LayoutDashboard },
   { to: '/leads', label: 'Meus Leads', short: 'Leads', icon: Inbox },
   { to: '/carteira', label: 'Minha Carteira', short: 'Carteira', icon: Users },
+  { to: '/inteligencia', label: 'Inteligência Comercial', short: 'Alertas', icon: Lightbulb },
   { to: '/whatsapp', label: 'WhatsApp', short: 'Chat', icon: MessageCircle },
   { to: '/follow-up', label: 'Follow-ups', short: 'Follow', icon: Repeat },
   { to: '/pedidos', label: 'Meus Pedidos', short: 'Pedidos', icon: ClipboardList },
-  { to: '/desempenho', label: 'Meu Desempenho', short: 'Resultados', icon: TrendingUp },
+  { to: '/desempenho', label: 'Meu Desempenho', short: 'Números', icon: TrendingUp },
   { to: '/perfil', label: 'Perfil', short: 'Perfil', icon: UserRound },
 ];
 
@@ -65,6 +67,7 @@ export function RepLayout() {
           <NotificationBell className="text-ink-soft hover:bg-white" />
         </div>
         {pathname === '/whatsapp' ? <Suspense fallback={<Spinner />}><WhatsAppPage key={storeId} /></Suspense>
+          : pathname === '/inteligencia' ? <Suspense fallback={<Spinner />}><IntelligencePage key={storeId} /></Suspense>
           : pathname === '/pedidos' ? <RepOrdersPage key={storeId} storeId={storeId} />
           : pathname === '/follow-up' ? <RepFollowUp key={storeId} storeId={storeId} />
           : pathname === '/leads' ? <RepLeadsPage key={storeId} storeId={storeId} />
@@ -80,10 +83,10 @@ export function RepLayout() {
           ) : <RepDashboard key={storeId} storeId={storeId} />}
       </main>
 
-      <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-8 border-t border-line bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden" aria-label="Navegação rápida">
+      <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-9 border-t border-line bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden" aria-label="Navegação rápida">
         {NAV.map((n) => (
           <NavLink key={n.to} to={n.to} end
-            className={({ isActive }) => cn('flex flex-col items-center gap-0.5 py-2 text-[10.5px] font-medium', isActive ? 'text-acai-700' : 'text-ink-soft')}>
+            className={({ isActive }) => cn('flex flex-col items-center gap-0.5 py-2 text-[10px] font-medium', isActive ? 'text-acai-700' : 'text-ink-soft')}>
             <n.icon className="h-[22px] w-[22px]" />{n.short}
           </NavLink>
         ))}

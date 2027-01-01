@@ -34,3 +34,4 @@ psql -q -o /dev/null -v ON_ERROR_STOP=1 -d "$DB" -f tests/24_lead_do_site.sql 2>
 psql -q -o /dev/null -v ON_ERROR_STOP=1 -d "$DB" -f tests/25_rep_chat.sql 2>&1 | sed "s/^psql:[^ ]* WARNING:  /  /"
 psql -q -o /dev/null -v ON_ERROR_STOP=1 -d "$DB" -f tests/26_admin_order.sql 2>&1 | sed "s/^psql:[^ ]* WARNING:  /  /"
 psql -q -o /dev/null -v ON_ERROR_STOP=1 -d "$DB" -f tests/27_daily_report.sql 2>&1 | sed "s/^psql:[^ ]* WARNING:  /  /"
+psql -q -o /dev/null -v ON_ERROR_STOP=1 -d "$DB" -f tests/28_sales_intelligence.sql 2>&1 | sed "s/^psql:[^ ]* WARNING:  /  /"

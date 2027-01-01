@@ -41,6 +41,10 @@ Pré-qualificação de leads pela Cloud API: motor no banco, duas Edge Functions
 
 Follow-up automático: cadências no banco, chamadas a cada minuto pela função `followup-worker`. Ver [`FOLLOW_UP.md`](FOLLOW_UP.md).
 
+## Inteligência Comercial
+
+Alertas calculados no banco a partir das vendas confirmadas e dos orçamentos registrados. Ver [`INTELIGENCIA_COMERCIAL.md`](INTELIGENCIA_COMERCIAL.md).
+
 ## Modelo de estoque
 
 | Item | Modelo | Como baixa |

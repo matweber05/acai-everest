@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { Users } from 'lucide-react';
 import { useRepCustomers, useRepOrders, useRpc } from '@/lib/api';
@@ -14,12 +14,14 @@ import { Field, Input } from '@/components/ui/form';
 import { EmptyState, ErrorState, PageHeader, SearchInput, Spinner } from '@/components/ui/misc';
 import { Pagination, Table, TBody, TD, TH, THead, TR, usePagination } from '@/components/ui/table';
 import { StartConversationButton } from '@/features/whatsapp/StartConversationButton';
+import { CustomerCommercialCard } from '@/features/intelligence/CustomerCommercialCard';
 import type { RepCustomer } from '@/types/db';
 
 export function RepWalletPage({ storeId }: { storeId: string }) {
   const { data = [], isLoading, error, refetch } = useRepCustomers(storeId);
   const [q, setQ] = useState('');
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [params] = useSearchParams();
+  const [openId, setOpenId] = useState<string | null>(params.get('cliente'));
   const t = q.trim().toLowerCase();
   const rows = data.filter((c) => !t || `${c.code} ${c.name} ${c.trade_name ?? ''} ${c.document ?? ''} ${c.city ?? ''}`.toLowerCase().includes(t));
   const { slice, page, pages, setPage, total } = usePagination(rows);
@@ -89,6 +91,7 @@ function CustomerDialog({ storeId, customer: c, onClose }: { storeId: string; cu
             <Field key={k} label={label}>{(p) => <Input {...p} maxLength={max} value={form[k]} onChange={(e) => setForm((f) => ({ ...f, [k]: e.target.value }))} />}</Field>
           ))}
         </div>
+        <div className="border-t border-line pt-4"><CustomerCommercialCard storeId={storeId} customerId={c.id} active={c.active} /></div>
         <section className="border-t border-line pt-4" aria-label="Histórico de pedidos">
           <h3 className="mb-2 text-sm font-semibold">Histórico de pedidos</h3>
           {orders.error ? <ErrorState error={orders.error} /> : orders.isLoading ? <Spinner /> : !orders.data?.length ? <p className="text-sm text-ink-muted">Nenhum pedido ainda.</p> : (

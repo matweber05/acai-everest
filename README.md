@@ -21,6 +21,7 @@ Mini ERP para a loja **Açaí Everest ABC**: estoque, produtos e insumos, lotes 
 | Exportação PDF dos relatórios | 🔜 Estrutura preparada (botão desabilitado); CSV já funciona |
 | Pré-qualificação de leads e chat pelo WhatsApp | ✅ Publicado ([`docs/WHATSAPP.md`](docs/WHATSAPP.md)) |
 | Follow-up automático pelo WhatsApp | ⚙️ Publicado com envios desligados ([`docs/FOLLOW_UP.md`](docs/FOLLOW_UP.md)) |
+| Inteligência Comercial (alertas para vendedores) | ✅ Publicada; atualização automática desligada ([`docs/INTELIGENCIA_COMERCIAL.md`](docs/INTELIGENCIA_COMERCIAL.md)) |
 | Integração com PDV/iFood | 🔜 Não implementada (campos `channel`/`external_ref` já existem nas vendas) |
 
 Nenhum dado fictício é exibido como real. O sistema começa vazio: a proprietária cadastra os produtos e informa o estoque inicial.

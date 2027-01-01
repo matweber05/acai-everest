@@ -33,6 +33,7 @@ const LeadsPage = lazy(() => import('@/features/leads/LeadsPage'));
 const CommercialPage = lazy(() => import('@/features/commercial/CommercialPage'));
 const OrdersPage = lazy(() => import('@/features/orders/OrdersPage'));
 const RepresentativesPage = lazy(() => import('@/features/representatives/RepresentativesPage'));
+const IntelligencePage = lazy(() => import('@/features/intelligence/IntelligencePage'));
 const FollowUpPage = lazy(() => import('@/features/followup/FollowUpPage'));
 const WhatsAppPage = lazy(() => import('@/features/whatsapp/WhatsAppPage'));
 const CustomersPage = lazy(() => import('@/features/customers/CustomersPage'));
@@ -118,6 +119,7 @@ export default function App() {
                 <Route path="leads" element={<LeadsPage />} />
                 <Route path="whatsapp" element={<AdminOnly><WhatsAppPage /></AdminOnly>} />
                 <Route path="follow-up" element={<AdminOnly><FollowUpPage /></AdminOnly>} />
+                <Route path="inteligencia" element={<IntelligencePage />} />
                 <Route path="pedidos" element={<OrdersPage />} />
                 <Route path="comercial" element={<AdminOnly><CommercialPage /></AdminOnly>} />
                 <Route path="comissoes" element={<CommissionsRedirect />} />

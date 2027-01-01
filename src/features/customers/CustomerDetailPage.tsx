@@ -18,6 +18,7 @@ import { EmptyState, ErrorState, Spinner } from '@/components/ui/misc';
 import { Pagination, Table, TBody, TD, TH, THead, TR } from '@/components/ui/table';
 import { ContactFollowUp } from '@/features/followup/ContactFollowUp';
 import { StartConversationButton } from '@/features/whatsapp/StartConversationButton';
+import { CustomerCommercialCard } from '@/features/intelligence/CustomerCommercialCard';
 import { CustomerFormDialog } from './CustomerFormDialog';
 
 export default function CustomerDetailPage() {
@@ -79,6 +80,8 @@ export default function CustomerDetailPage() {
       </div>
 
       {isAdmin && <div className="mb-5"><ContactFollowUp storeId={storeId} customerId={c.id} /></div>}
+
+      <Card className="mb-5"><CardBody><CustomerCommercialCard storeId={storeId} customerId={c.id} active={c.active} /></CardBody></Card>
 
       <div className="grid gap-5 lg:grid-cols-3">
         <Card className="lg:col-span-2">
